@@ -19,6 +19,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from . import protocol as P
 from .catalog import (
     BY_KEY,
+    CLIMATE_KEYS,
     DEFAULT_KEYS,
     TIME_PROGRAMS,
     TUNER_KEYS,
@@ -30,6 +31,8 @@ from .catalog import (
 )
 from .client import AuthError, RemehaData, RemehaSession, WriteError
 from .controls import (
+    CLIMATE_CONTROLS,
+    CLIMATE_EXTRAS,
     CONTROLS_BY_KEY,
     SIMPLE_CONTROL_KEYS,
     TUNER_CONTROL_KEYS,
@@ -135,6 +138,11 @@ def active_controls(entry: ConfigEntry, model_code: str | None = None) -> list[C
     return out
 
 
+def climate_enabled(entry: ConfigEntry) -> bool:
+    """The thermostat (zone CIRCA) is there on every level once writing is allowed."""
+    return bool(entry.options.get(CONF_ALLOW_WRITE, False))
+
+
 class RemehaCoordinator(DataUpdateCoordinator[RemehaData]):
     """Keeps the BLE session open and reads all values every interval."""
 
@@ -153,13 +161,22 @@ class RemehaCoordinator(DataUpdateCoordinator[RemehaData]):
         self._lock = asyncio.Lock()
         self.extras: list[Extra] = active_extras(entry, self.model_code)
         self.controls: list[Control] = active_controls(entry, self.model_code)
+        self.climate: bool = climate_enabled(entry)
         self.time_programs: list[str] = active_time_programs(entry)
         self._tp_values: dict[str, dict] = {}
         self._tp_read_at = 0.0
 
     @property
     def _reads(self) -> list[Extra]:
-        return self.extras + [c.as_extra() for c in self.controls]
+        reads = self.extras + [c.as_extra() for c in self.controls]
+        if self.climate:
+            reads += [BY_KEY[k] for k in CLIMATE_KEYS] + list(CLIMATE_EXTRAS)
+        out, seen = [], set()
+        for e in reads:  # the thermostat reuses keys that may also be picked as entities
+            if e.key not in seen:
+                seen.add(e.key)
+                out.append(e)
+        return out
 
     async def _ensure_connected(self) -> RemehaSession:
         if self._client is None or not self._client.is_connected or self._session is None:
@@ -222,7 +239,7 @@ class RemehaCoordinator(DataUpdateCoordinator[RemehaData]):
 
     async def async_write(self, control: Control, value: float | str) -> None:
         """Write one setting (read -> write -> read back), then refresh all values."""
-        if control not in self.controls:
+        if control not in self.controls and not (self.climate and control in CLIMATE_CONTROLS):
             raise WriteError("Writing is not enabled for this setting")
         raw = control.encode(value)
         async with self._lock:

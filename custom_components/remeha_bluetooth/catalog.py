@@ -217,6 +217,9 @@ EXTRAS: tuple[Extra, ...] = (
 BY_KEY = {e.key: e for e in EXTRAS}
 DEFAULT_KEYS = [e.key for e in EXTRAS if e.default]
 
+# Read for the thermostat (climate entity), on top of the chosen datapoints
+CLIMATE_KEYS = ("room_temperature", "room_setpoint", "zone_mode")
+
 # Read-only weekly time programs (not plain objects: read every 10 minutes, see
 # coordinator). Key -> (label, label NL, selected-program object, day index base
 # per program 1..3). Day objects are Structs on sub 1: [count] + up to 6 slots of

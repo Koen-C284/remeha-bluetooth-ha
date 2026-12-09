@@ -23,6 +23,7 @@ MODE_TUNER = "tuner"
 MODE_ADVANCED = "advanced"
 MODES = [MODE_SIMPLE, MODE_TUNER, MODE_ADVANCED]
 TIME_PROGRAM_INTERVAL_S = 600
+THERMOSTAT_KEY = "thermostat"  # climate entity for zone CIRCA (unique id suffix)
 
 MODEL_NAMES: dict[str, str] = {
     "EHC-04": "Eria Tower (EHC-04)",
