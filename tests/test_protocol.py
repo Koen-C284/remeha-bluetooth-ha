@@ -310,6 +310,24 @@ async def test_elga_ace_full():
     assert gw.getlist_calls - calls_before <= 5
 
 
+def _ehc16_block() -> bytes:
+    """122-byte 0x501D block as an EHC-16 returns it (offsets per BLOCK_POINTS)."""
+    b = bytearray(122)
+    for off, val in ((0, 3020), (4, 2719), (8, 2856), (12, 1007), (16, 2700),
+                     (18, 5091), (22, 5500), (40, 230), (56, 5339)):
+        b[off:off + 2] = val.to_bytes(2, "little", signed=True)
+    b[78], b[79] = 3, 30
+    return bytes(b)
+
+
+def test_decode_block():
+    d = CL.decode_block(_ehc16_block())
+    assert d["return_temperature"] == 27.0 and d["water_pressure"] == 2.3
+    assert d["cop"] == 5.339 and d["status_code"] == 3
+    short = bytearray(_ehc16_block()[:80]); short[78] = 0xFF
+    assert CL.decode_block(bytes(short))["status_code"] is None
+
+
 async def test_confida_ehc16():
     confida = {
         (0x300F, 0): b"EHC-16\x00\x00",
@@ -319,7 +337,7 @@ async def test_confida_ehc16():
         (0x501E, 0): (-525).to_bytes(2, "little", signed=True),
         (0x5013, 0): (4200).to_bytes(2, "little"),
         (0x4301, 0): (4250).to_bytes(2, "little"),
-        (0x5015, 0): (3800).to_bytes(2, "little"),
+        (0x5015, 0): (0).to_bytes(2, "little"),  # live EHC-16 answers 0 here
         (0x50A9, 0): (4500).to_bytes(2, "little"),
         (0x501A, 0): (4850).to_bytes(2, "little"),
         (0x5610, 0): (5200).to_bytes(2, "little"),
@@ -333,6 +351,7 @@ async def test_confida_ehc16():
         (0x43B5, 0): (9).to_bytes(2, "little"),
         (0x43B4, 0): (36).to_bytes(2, "little"),
         (0x5147, 1): (364).to_bytes(2, "little"),
+        (0x501D, 0): _ehc16_block(),
     }
     sess = CL.RemehaSession(MockGateway(confida))
     await sess.authenticate()
@@ -340,9 +359,13 @@ async def test_confida_ehc16():
     d = (await sess.read_all([
         C.BY_KEY["electric_power"], C.BY_KEY["heat_output"], C.BY_KEY["seasonal_efficiency"],
     ])).values
-    assert d["cop"] == 3.21
-    assert d["outdoor_temperature"] == -5.25
-    assert d["water_pressure"] == 1.8
+    # Core values come from the 0x501D block on EHC-16 (values from a live capture)
+    assert d["cop"] == 5.339
+    assert d["outdoor_temperature"] == 10.07
+    assert d["return_temperature"] == 27.0
+    assert d["water_pressure"] == 2.3
+    assert d["flow_setpoint"] == 30.2
+    assert d["status_code"] == 3 and d["substatus_code"] == 30
     assert d["energy_consumed_total"] == 230.5
     assert d["spf"] == 3.64
     assert d["electric_power"] == 0.9

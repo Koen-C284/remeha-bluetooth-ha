@@ -107,11 +107,20 @@ Handy for automations, like "notify when it starts making hot water".
 ## How it works
 
 See [`spec_folder/SPEC.md`](spec_folder/SPEC.md). In short: BLE bonding with the PIN,
-two fixed challenge/response handshakes, then batched `GetList` (`0x08`) reads of
-standard CANopen objects every 30 s.
+two fixed challenge/response handshakes, then reads every 30 s. On `EHC-16` the core
+values come from the `0x501D` monitoring block (one read, offsets verified live); on
+other controllers from batched `GetList` (`0x08`) reads of standard CANopen objects.
 
-Verified live on a Confida (`EHC-16`) and an Elga Ace (`EHC-07`). Please open an issue
-if a value looks wrong on another model.
+## Tested on
+
+| Heat pump | Controller | Status |
+|---|---|---|
+| Remeha Confida | `EHC-16` | ✅ verified live (monitoring block + counters + Advanced datapoints) |
+| Remeha Elga Ace | `EHC-07` | ✅ verified live (`GetList` path) |
+| Other `EHC-*` / `CU-*` (Elga Ace `EHC-12`/`EHC-15`, Mercuria Ace, Eria Tower, Calenta/Tzerra Ace ...) | | ❔ should work (same CANopen objects), not tested yet |
+
+Got another model? Please open an issue with your controller name (shown on the device
+page) and whether the values match the heat pump display.
 
 ## Development
 

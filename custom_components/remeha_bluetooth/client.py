@@ -61,6 +61,39 @@ CORE_POINTS: tuple[
 )
 
 
+# Controllers whose 0x501D monitoring block layout is verified live. On these the
+# block is the source for the values below (one read, offsets checked against the
+# app); per-index reads of e.g. 0x5015 / 0x5016 give wrong values on EHC-16.
+BLOCK_MODELS = frozenset({"EHC-16"})
+MONITOR_BLOCK = 0x501D
+# (key, byte offset, divisor): int16 LE
+BLOCK_POINTS: tuple[tuple[str, int, int], ...] = (
+    ("flow_setpoint", 0, 100),
+    ("flow_temperature", 4, 100),
+    ("heat_pump_flow_temperature", 8, 100),
+    ("outdoor_temperature", 12, 100),
+    ("return_temperature", 16, 100),
+    ("dhw_temperature", 18, 100),
+    ("dhw_setpoint", 22, 100),
+    ("water_pressure", 40, 100),
+    ("cop", 56, 1000),
+)
+# Byte 78 = AM012 status, byte 79 = AM014 substatus (0xFF = not available)
+BLOCK_STATUS = (("status_code", 78), ("substatus_code", 79))
+BLOCK_KEYS = frozenset(k for k, _o, _d in BLOCK_POINTS) | frozenset(k for k, _o in BLOCK_STATUS)
+
+
+def decode_block(block: bytes) -> dict[str, float | int | None]:
+    """Decode the EHC-16 0x501D monitoring block."""
+    values: dict[str, float | int | None] = {}
+    for key, off, div in BLOCK_POINTS:
+        raw = P.int16_at(block, off)
+        values[key] = None if raw is None else round(raw / div, 3)
+    for key, off in BLOCK_STATUS:
+        values[key] = None if len(block) <= off or block[off] == 0xFF else block[off]
+    return values
+
+
 @dataclass
 class RemehaData:
     values: dict[str, float | int | bool | str | None] = field(default_factory=dict)
@@ -312,7 +345,17 @@ class RemehaSession:
         to_read: list[tuple[int, int, int]] = []
         extra_keys = {e.key for e in extras}
 
+        block_values: dict[str, float | int | None] = {}
+        if self.device_model in BLOCK_MODELS:
+            block = await self.read(MONITOR_BLOCK, 0, DEFAULT_NODE)
+            if block is not None and len(block) > 79:
+                block_values = decode_block(block)
+            else:
+                _LOGGER.debug("0x501D block unavailable; using per-index reads")
+
         for key, idx, sub, _vt, _sc, fb in CORE_POINTS:
+            if key in block_values:
+                continue
             pk = (DEFAULT_NODE, idx, sub)
             if pk not in self._unsupported:
                 to_read.append(pk)
@@ -340,12 +383,15 @@ class RemehaSession:
                     to_read.append(aux)
 
         raw_ok, _ = await self._fetch_objects(to_read)
-        if not raw_ok:
+        if not raw_ok and not block_values:
             raise AuthError("No monitoring data from the gateway")
 
         values: dict[str, float | int | bool | str | None] = {}
 
+        values.update(block_values)
         for key, idx, sub, vtype, scale, fb in CORE_POINTS:
+            if key in block_values:
+                continue
             pk = (DEFAULT_NODE, idx, sub)
             val = None
             if pk in raw_ok:
