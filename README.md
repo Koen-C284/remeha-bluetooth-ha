@@ -19,7 +19,7 @@ through the **Bluetooth module that is already inside the heat pump** (`EHC-07`,
 |---|---|
 | 📊 **See** | What it is doing right now (heating, hot water, standby, defrost ...), COP now and since installation, outdoor / flow / return / hot water temperatures, water pressure, power and heat output, electricity used and heat delivered (works in the Energy dashboard). |
 | 🔎 **More detail** (optional) | Status and error codes, 3-way valve, season, weekly time programs, compressor and pump data, operating hours ... |
-| 🎛️ **Change settings** (optional, off by default) | Room setpoint, zone mode, hot water on/off and temperatures, silent mode (also night hours), summer/winter switch, heating curve, weekly time programs ... |
+| 🎛️ **Change settings** (optional, off by default) | Thermostat card, room setpoint, zone mode, hot water on/off and temperatures, silent mode (also night hours), summer/winter switch, heating curve, weekly time programs ... |
 
 ### New in 0.4
 
@@ -90,6 +90,22 @@ What you can change depends on the level:
   This goes especially for the heating curve and the settings in *Configuration*.
 - A setting can also be changed in the Remeha app or on the display; Home Assistant shows the
   new value within 30 seconds.
+
+### Thermostat
+
+With *Allow writing settings* on (any level) you also get a **Thermostat** for the heating zone
+(CIRCA). Add it to a dashboard with the standard *Thermostat* card.
+
+- **Big number**: the room temperature the heat pump is aiming for. Turn it to change it:
+  - in **Manual** this changes the manual room temperature (CP200);
+  - in **Schedule** this sets the *temporary* room temperature (CP510), the heat pump's
+    "change until the next switch point";
+  - in **Frost protection** pick another mode first.
+- **Small number**: the measured room temperature. Empty when there is no room sensor
+  (often the case on a Confida without a room thermostat).
+- **Presets**: Schedule, Manual, Frost protection (and *Temporary*, which only shows up by itself).
+- **Cooling** only appears when your heat pump has cooling switched on (installer setting
+  AP028). You then choose *Heat/Cool* (automatic by season) or *Cool* (forced cooling, AP015).
 
 ### Weekly time programs
 
@@ -163,6 +179,12 @@ warmtepomp geschreven.
 dan o.a. de kamertemperatuur, zonemodus, warm water, stille modus (ook de nachturen), de
 zomer/winter-grens, de stooklijn en de klokprogramma's aanpassen. De warmtepomp weigert waarden
 buiten zijn grenzen, maar neemt elke geldige waarde over: twijfel je, laat het dan staan.
+
+**Thermostaat:** met *Instellingen laten schrijven* aan krijg je ook een **Thermostaat** voor de
+verwarmingszone (CIRCA), voor de standaard *Thermostaat*-kaart. Draai aan de temperatuur: in
+*Handmatig* past dat de handmatige kamertemperatuur aan, in *Klokprogramma* zet het de tijdelijke
+kamertemperatuur (CP510). Koelen zie je alleen als koelen op de warmtepomp aan staat
+(AP028).
 
 ## Tested on
 

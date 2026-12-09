@@ -474,6 +474,21 @@
       "set_silent_end": {
         "name": "Silent mode end (HP095)"
       }
+    },
+    "climate": {
+      "thermostat": {
+        "name": "Thermostat",
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "scheduling": "Schedule",
+              "manual": "Manual",
+              "antifrost": "Frost protection",
+              "temporary": "Temporary"
+            }
+          }
+        }
+      }
     }
   },
   "device": {
