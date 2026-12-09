@@ -148,7 +148,7 @@ page) and whether the values match the heat pump display.
 ## Development
 
 ```
-pip install pytest-homeassistant-custom-component
+pip install -r requirements_test.txt
 pytest                        # flow + sensor + protocol tests with a fake gateway
 python3 tools/try_client.py   # talk to a real module from a Linux laptop
 ```
