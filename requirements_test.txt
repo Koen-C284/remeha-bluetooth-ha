@@ -1,1 +1,12 @@
 pytest-homeassistant-custom-component
+# Not pulled in by the package above, but needed to load HA's bluetooth / usb
+# components in the tests (see their manifest.json "requirements").
+aiousbwatcher
+serialx
+bleak
+bleak-retry-connector
+bluetooth-adapters
+bluetooth-auto-recovery
+bluetooth-data-tools
+dbus-fast
+habluetooth
