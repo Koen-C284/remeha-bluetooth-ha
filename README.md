@@ -65,6 +65,11 @@ You can switch at any time; nothing on the heat pump changes.
 **Reset to default selection** (same screen) puts the ticked list back to the standard one of the
 chosen level. It only changes which entities you see; it never writes anything to the heat pump.
 
+<img src="docs/options-level.png" width="300" alt="Options: Level (Simple / Tuner / Advanced), Allow writing settings, Reset to default selection"> <img src="docs/options-advanced.png" width="300" alt="Advanced: pick the datapoints you want to see">
+
+With **Advanced**, *Submit* opens a second screen where you tick the datapoints (and, with writing
+allowed, the settings) you want.
+
 ## Change settings from Home Assistant (optional)
 
 This is **off by default**: nothing is ever written to your heat pump unless you switch it on.
@@ -72,6 +77,8 @@ This is **off by default**: nothing is ever written to your heat pump unless you
 1. Settings → Devices & services → **Remeha Bluetooth** → ⚙️ → tick **Allow writing settings** → *Submit*.
 2. Open the **Heat pump** device. You now see a **Controls** card (and **Configuration** for the
    expert settings). Change a value and it is sent to the heat pump.
+
+   <img src="docs/configuration.png" width="300" alt="Configuration card with the heating curve and other expert settings">
 
 What you can change depends on the level:
 
