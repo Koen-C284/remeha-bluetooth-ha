@@ -203,10 +203,97 @@ EXTRAS: tuple[Extra, ...] = (
           dc="problem"),
     _flag("frost_protection", "Frost protection", "Vorstbeveiliging", "", 0x502E, 1),
     _flag("heating_enabled", "Heating enabled", "Verwarmen ingeschakeld", "", 0x502E, 7),
+    # --- status / errors (Tuner) ---
+    _flag("dhw_active", "Hot water production active", "Warmwaterproductie actief", "AM001",
+          0x5001, 0, dc="running"),
+    Extra("blocking_code", "Blocking code", "Blokkeringscode", "AM004",
+          0x5004, 0, "code", 1, None, None, None, precision=0, diagnostic=True),
+    Extra("locking_code", "Locking code", "Vergrendelingscode", "AM005",
+          0x5005, 0, "code", 1, None, None, None, precision=0, diagnostic=True),
+    Extra("warning_code", "Warning code", "Waarschuwingscode", "",
+          0x5006, 0, "code", 1, None, None, None, precision=0, diagnostic=True),
 )
 
 BY_KEY = {e.key: e for e in EXTRAS}
 DEFAULT_KEYS = [e.key for e in EXTRAS if e.default]
+
+# Read-only weekly time programs (not plain objects: read every 10 minutes, see
+# coordinator). Key -> (label, label NL, selected-program object, day index base
+# per program 1..3). Day objects are Structs on sub 1: [count] + up to 6 slots of
+# [activity][setpoint type][time in 10-minute steps].
+TIME_PROGRAMS: dict[str, tuple[str, str, tuple[int, int], tuple[int, int, int]]] = {
+    "ch_time_program": ("Heating time program", "Klokprogramma verwarming",
+                        (0x3458, 1), (0x3431, 0x3438, 0x343F)),
+    "dhw_time_program": ("Hot water time program", "Klokprogramma warm water",
+                         (0x3653, 1), (0x363E, 0x3645, 0x364C)),
+}
+
+# Tuner = Simple + status / error info + the time programs
+TUNER_KEYS = DEFAULT_KEYS + [
+    k for k in ("dhw_active", "three_way_valve", "season_mode",
+                "blocking_code", "locking_code", "warning_code")
+    if k not in DEFAULT_KEYS
+] + list(TIME_PROGRAMS)
+
+SETPOINT_TYPES = {0x00: "eco", 0x10: "comfort", 0x20: "away", 0x30: "morning",
+                  0x40: "evening", 0x50: "custom"}
+WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+
+
+TIME_PROGRAM_DAY_SIZE = 19
+SETPOINT_CODES = {v: k for k, v in SETPOINT_TYPES.items()}
+
+
+def encode_time_program_day(slots: list[tuple[str, str]]) -> bytes:
+    """[("06:00", "comfort"), ("22:00", "eco")] -> the 19-byte day Struct.
+
+    [count] + up to 6 slots of [activity=0][setpoint type][time in 10-minute steps],
+    zero padded. Raises ValueError for more than 6 slots, unknown types, times that are
+    not on a 10-minute step or not strictly ascending.
+    """
+    if len(slots) > 6:
+        raise ValueError("at most 6 switch points per day")
+    out = bytearray([len(slots)])
+    last = -1
+    for hhmm, kind in slots:
+        if kind not in SETPOINT_CODES:
+            raise ValueError(f"unknown setpoint type {kind!r} ({', '.join(SETPOINT_CODES)})")
+        try:
+            h, m = (int(x) for x in hhmm.split(":")[:2])
+        except ValueError as err:
+            raise ValueError(f"bad time {hhmm!r}, use HH:MM") from err
+        if not (0 <= h <= 23 and 0 <= m <= 59) or m % 10:
+            raise ValueError(f"time {hhmm!r} must be HH:MM in 10-minute steps")
+        t = h * 6 + m // 10
+        if t <= last:
+            raise ValueError("switch points must be in ascending time order")
+        last = t
+        out += bytes([0x00, SETPOINT_CODES[kind], t])
+    return bytes(out.ljust(TIME_PROGRAM_DAY_SIZE, b"\x00"))
+
+
+def time_program_object(key: str, program: int, day: str) -> tuple[int, int]:
+    """(index, sub) of one day of program 1..3 for 'ch_time_program' / 'dhw_time_program'."""
+    bases = TIME_PROGRAMS[key][3]
+    if not 1 <= program <= len(bases):
+        raise ValueError(f"program must be 1..{len(bases)}")
+    return bases[program - 1] + WEEKDAYS.index(day), 1
+
+
+def decode_time_program_day(data: bytes | None) -> list[tuple[str, str]] | None:
+    """Day Struct -> [("06:00", "comfort"), ...]; None if not decodable."""
+    if not data:
+        return None
+    count = data[0]
+    if count > 6 or len(data) < 1 + 3 * count:
+        return None
+    out = []
+    for i in range(count):
+        _activity, kind, t = data[1 + 3 * i: 4 + 3 * i]
+        if t > 143:
+            return None
+        out.append((f"{t // 6:02d}:{(t % 6) * 10:02d}", SETPOINT_TYPES.get(kind, f"0x{kind:02x}")))
+    return out
 
 
 def extras_for_model(model: str | None) -> tuple[Extra, ...]:
@@ -236,6 +323,8 @@ def decode_raw(
     """Turn raw LE datapoint bytes into a value (None = not available)."""
     if not data:
         return None
+    if vtype == "code":  # raw u8 status/error code (255 = none), kept as is
+        return data[0] if len(data) == 1 else None
     if vtype == "bool":
         return data[0] != 0 if len(data) == 1 else None
     if vtype == "enum":

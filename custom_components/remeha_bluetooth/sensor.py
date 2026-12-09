@@ -18,10 +18,12 @@ from homeassistant.const import (
     UnitOfTemperature,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import RemehaConfigEntry
 from .catalog import Extra
+from .catalog import WEEKDAYS
 from .entity import RemehaEntity
 from .status import STATUS, SUBSTATUS
 
@@ -126,7 +128,12 @@ async def async_setup_entry(
     coordinator = entry.runtime_data
     descriptions = list(SENSORS)
     descriptions += [_extra_description(e) for e in coordinator.extras if not e.binary]
-    async_add_entities(RemehaSensor(coordinator, d) for d in descriptions)
+    entities: list[SensorEntity] = [RemehaSensor(coordinator, d) for d in descriptions]
+    entities += [
+        RemehaTimeProgramSensor(coordinator, SensorEntityDescription(key=k, translation_key=k))
+        for k in coordinator.time_programs
+    ]
+    async_add_entities(entities)
 
 
 class RemehaSensor(RemehaEntity, SensorEntity):
@@ -136,3 +143,32 @@ class RemehaSensor(RemehaEntity, SensorEntity):
         if fn is not None:
             return fn(self.coordinator.data.values)
         return self._value
+
+
+class RemehaTimeProgramSensor(RemehaEntity, SensorEntity):
+    """Selected weekly program (read-only). State: today's switch points."""
+
+    @property
+    def _program(self) -> dict | None:
+        v = self._value
+        return v if isinstance(v, dict) else None
+
+    @property
+    def native_value(self) -> str | None:
+        prog = self._program
+        if prog is None:
+            return None
+        today = prog["days"].get(WEEKDAYS[dt_util.now().weekday()])
+        if today is None:
+            return None
+        return ", ".join(f"{t} {kind}" for t, kind in today) or "-"
+
+    @property
+    def extra_state_attributes(self) -> dict | None:
+        prog = self._program
+        if prog is None:
+            return None
+        attrs: dict = {"program": prog["program"]}
+        for day, slots in prog["days"].items():
+            attrs[day] = None if slots is None else ", ".join(f"{t} {k}" for t, k in slots)
+        return attrs

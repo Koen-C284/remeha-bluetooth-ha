@@ -52,49 +52,78 @@ Also add **Electricity used heating** and **Electricity used hot water**, and se
 The heat delivered sensors show how much heat you got for that electricity:
 heat delivered ÷ electricity used = your average COP (also shown as *Average COP (SPF)*).
 
-## Simple or Advanced
+## Simple, Tuner or Advanced
 
-Settings → Devices & services → **Remeha Bluetooth** → ⚙️ (Configure):
+Settings → Devices & services → **Remeha Bluetooth** → ⚙️ (Configure) → **Level**:
 
 - **Simple** (default): the standard set above. Enough for most people.
-- **Advanced**: a list of all supported datapoints for your controller with the code from the Remeha app.
-  Tick what you want, for example compressor frequency and current, compressor running,
-  defrosting, pump speed, water flow, room temperature, compressor/refrigerant
-  temperatures, operating hours and starts, hybrid COP threshold, backup energy,
-  seasonal efficiency and the heating curve settings (read only).
+- **Tuner**: Simple plus status and error info (hot water active, 3-way valve, season,
+  blocking / locking / warning code) and the selected **weekly time programs** for heating
+  and hot water (read only; state = today's switch points, attributes = every day).
+- **Advanced**: starts with the Tuner set ticked. Tick or untick any datapoint for your
+  controller (compressor frequency and current, defrosting, pump speed, water flow, room
+  temperature, refrigerant temperatures, operating hours and starts, backup energy ...).
 
-<img src="docs/options-mode.png" width="320" alt="Choose Simple or Advanced"> <img src="docs/options-advanced.png" width="320" alt="Advanced: tick the datapoints you want">
+**Reset to default selection** (same screen) puts the ticked datapoints and settings back to
+the defaults of the chosen level. It only changes which entities Home Assistant shows;
+nothing is written to the heat pump.
 
-Datapoints are read in batches over Bluetooth every 30 s. Items you untick
-are removed from Home Assistant. The list lives in
-[`catalog.py`](custom_components/remeha_bluetooth/catalog.py). To add one, add a line there and
-run `python3 tools/gen_translations.py`.
-
-Thanks to [esphome-remeha-confida](https://github.com/mcc-tweakers/esphome-remeha-confida)
-and [esphome-bdr-ble](https://github.com/d-lebed/esphome-bdr-ble) for documenting
-the protocol and object indices.
+<img src="docs/options-mode.png" width="320" alt="Choose the level"> <img src="docs/options-advanced.png" width="320" alt="Advanced: tick the datapoints you want">
 
 ## Controls (experimental)
 
 Off by default: nothing is ever written to your heat pump unless you switch it on.
 Settings → Devices & services → **Remeha Bluetooth** → ⚙️ → tick **Allow writing settings**.
-The device then also gets these controls:
+Which controls you get depends on the level:
 
-| Control | Code | Object | Type / scale | Range |
-|---|---|---|---|---|
-| Zone mode (schedule / manual / frost protection / temporary) | CP320 | `0x341F:1` | enum | – |
-| Manual room setpoint | CP200 | `0x3413:1` | U16, 0.1 °C | 5–30 °C |
-| Temporary room setpoint | CP510 | `0x3451:1` | U16, 0.1 °C | 5–30 °C |
-| Hot water comfort setpoint | DP070 | `0x3654:1` | U16, 0.01 °C | 40–65 °C |
-| Hot water eco setpoint | DP080 | `0x3655:1` | U16, 0.01 °C | 10–60 °C |
-| Heating curve slope | CP230 | `0x3416:1` | U8, 0.1 | 0.1–4.0 |
-| Heating curve base point | CP210 | `0x3414:1` | U16, 0.1 °C | 15–90 °C |
+| Level | Control | Code | Object | Type / scale | Range |
+|---|---|---|---|---|---|
+| Simple | Zone mode (schedule / manual / frost protection / temporary) | CP320 | `0x341F:1` | enum | – |
+| Simple | Manual room setpoint | CP200 | `0x3413:1` | U16, 0.1 °C | 5–30 °C |
+| Simple | Temporary room setpoint | CP510 | `0x3451:1` | U16, 0.1 °C | 5–30 °C |
+| Simple | Hot water comfort / eco setpoint | DP070 / DP080 | `0x3654:1` / `0x3655:1` | U16, 0.01 °C | 40–65 / 10–60 °C |
+| Simple | Hot water on/off (switch) | AP017 | `0x3013` | on/off | – |
+| Simple | Silent mode on/off (switch, on = level 1) | HP058 | `0x233A` | enum | – |
+| Tuner | Hot water mode (schedule / manual / off) | DP200 | `0x3661:1` | enum | – |
+| Tuner | Hot water ECO (heat pump only) / Comfort (+ backup) | DP051 | `0x3634` | enum | – |
+| Tuner | Selected time program heating / hot water | CP570 / DP060 | `0x3458:1` / `0x3653:1` | enum | 1–3 |
+| Tuner | Silent mode level | HP058 | `0x233A` | enum | off, 1, 2 |
+| Tuner | Silent mode start / end (time) | HP094 / HP095 | `0x235E` / `0x235F` | 10-minute steps | 00:00–23:50 |
+| Tuner | Summer/winter threshold | AP073 | `0x303A` | U16, 0.01 °C | 10–30.5 °C |
+| Tuner | Forced summer mode (switch) | AP074 | `0x303B` | on/off | – |
+| Tuner (config) | Heating curve slope / base point | CP230 / CP210 | `0x3416:1` / `0x3414:1` | U8 0.1 / U16 0.1 °C | 0.1–4.0 / 15–90 °C |
+| Tuner (config) | Hot water hysteresis | DP120 | `0x3659:1` | U16, 0.01 °C | 2–40 °C |
+| Tuner (config) | Max hot water run time / min heating time between runs | DP047 / DP048 | `0x3630` / `0x3631` | U8, hours | 1–10 / 0–10 h |
+| Tuner (config) | Bivalent temperature | HP000 | `0x2300` | I16, 0.01 °C | −10–20 °C |
+| Tuner (config) | Neutral band summer/winter | AP075 | `0x303C` | U16, 0.01 °C | 0–20 °C |
+
+In **Advanced** you can also tick any of ~230 more writable settings that the heat pump
+itself lists in its menu (EHC-16 only; each with the device's own min / max / step; named
+`CODE name` in Dutch, as in the Remeha app). Installer settings behind the extra level-5
+authorization are not offered yet.
+
+**Weekly time programs**: service `remeha_bluetooth.set_time_program` writes one or more
+days of heating or hot water program 1–3 (up to 6 switch points per day, ascending, 10-minute
+steps, types eco / comfort / away / morning / evening / custom), then reads them back:
+
+```yaml
+action: remeha_bluetooth.set_time_program
+data:
+  kind: heating          # or hot_water
+  program: 1
+  days: [monday, tuesday, wednesday, thursday, friday]
+  switch_points:
+    - {time: "06:30", type: comfort}
+    - {time: "22:00", type: eco}
+```
 
 Each change does read → write → read back over Bluetooth. The heat pump refuses values
 outside its own limits (the control then shows an error), but it accepts any valid
-value, so double-check before you change the heating curve. Tested on an EHC-16 (Confida);
-zone parameters use the first zone (CIRCA). Protocol details: write op `0x04`, reply
-`0x05` = accepted, `0x06` + SDO abort = refused (thanks to
+value, so double-check before you change the heating curve or installer settings. Tested on
+an EHC-16 (Confida): every control above and a time-program day accepted a write of its
+current value. Zone parameters use the first zone (CIRCA). Protocol details: write op
+`0x04` (values over 4 bytes in segments, like `GetList`), reply `0x05` = accepted, `0x06` +
+SDO abort = refused (thanks to
 [mcc-tweakers/esphome-remeha-confida](https://github.com/mcc-tweakers/esphome-remeha-confida)).
 
 ## Nederlands, kort
@@ -106,8 +135,10 @@ op **Toevoegen** bij `EHC-07_...` / `EHC-16_...`. Vul de 6-cijferige pincode van
 Stroomverbruik volgen: *Energie-instellingen → Individuele apparaten → Apparaat toevoegen*
 → kies **Heat pump Electricity used total**.
 
-Meer zien? *Remeha Bluetooth → ⚙️ Configureren → Geavanceerd* en vink aan wat je wilt
-(compressorfrequentie, ontdooien, debiet, draaiuren, stooklijn ...).
+Meer zien? *Remeha Bluetooth → ⚙️ Configureren → Niveau*: **Tuner** (status, foutcodes,
+klokprogramma's) of **Geavanceerd** (zelf aanvinken). *Instellingen laten schrijven* voegt
+instellingen toe (setpunten, warm water, stille modus, stooklijn ...). *Terug naar
+standaardselectie* zet alleen de aangevinkte lijst terug; er wordt niets naar de warmtepomp geschreven.
 
 ## Problems
 
@@ -138,8 +169,8 @@ other controllers from batched `GetList` (`0x08`) reads of standard CANopen obje
 
 | Heat pump | Controller | Status |
 |---|---|---|
-| Remeha Confida | `EHC-16` | ✅ verified live (monitoring block + counters + Advanced datapoints) |
-| Remeha Elga Ace | `EHC-07` | ✅ verified live (`GetList` path) |
+| Remeha Confida | `EHC-16` | ✅ verified live (monitoring block + counters + Advanced datapoints); all controls, the ~230 menu settings (read) and time programs (read + write of the current value) |
+| Remeha Elga Ace | `EHC-07` | ✅ verified live (`GetList` path); controls not tested yet ([#7](https://github.com/martijnvwezel/remeha-bluetooth-ha/issues/7)) |
 | Other `EHC-*` / `CU-*` (Elga Ace `EHC-12`/`EHC-15`, Mercuria Ace, Eria Tower, Calenta/Tzerra Ace ...) | | ❔ should work (same CANopen objects), not tested yet |
 
 Got another model? Please open an issue with your controller name (shown on the device

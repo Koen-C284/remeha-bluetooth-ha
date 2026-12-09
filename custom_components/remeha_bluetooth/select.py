@@ -10,7 +10,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import RemehaConfigEntry
 from .client import WriteError
 from .controls import Control
-from .entity import RemehaEntity
+from .entity import RemehaEntity, control_name
 
 
 async def async_setup_entry(
@@ -28,10 +28,11 @@ class RemehaSelect(RemehaEntity, SelectEntity):
     def __init__(self, coordinator, control: Control) -> None:
         assert control.options is not None
         super().__init__(coordinator, SelectEntityDescription(
-            key=control.key, translation_key=control.key,
+            key=control.key, translation_key=None if control.generated else control.key,
             options=list(control.options.values()),
         ))
         self._control = control
+        control_name(self, control)
 
     @property
     def current_option(self) -> str | None:

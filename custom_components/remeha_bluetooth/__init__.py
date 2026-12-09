@@ -12,13 +12,24 @@ import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.typing import ConfigType
 
-from .catalog import BY_KEY
+from .catalog import (
+    BY_KEY,
+    SETPOINT_CODES,
+    TIME_PROGRAMS,
+    WEEKDAYS,
+    encode_time_program_day,
+)
+from .client import WriteError
 from .controls import CONTROLS_BY_KEY
+from .menu_controls import MENU_CONTROLS_BY_KEY
 from .const import CONF_MODEL, DOMAIN
 from .coordinator import RemehaCoordinator
 from .pairing import async_remove_bond
 
-PLATFORMS = [Platform.BINARY_SENSOR, Platform.NUMBER, Platform.SELECT, Platform.SENSOR]
+PLATFORMS = [
+    Platform.BINARY_SENSOR, Platform.NUMBER, Platform.SELECT, Platform.SENSOR,
+    Platform.SWITCH, Platform.TIME,
+]
 
 type RemehaConfigEntry = ConfigEntry[RemehaCoordinator]
 
@@ -33,8 +44,39 @@ READ_SCHEMA = vol.Schema(
 )
 
 
+SLOT_SCHEMA = vol.Schema({
+    vol.Required("time"): cv.string,
+    vol.Required("type"): vol.In(list(SETPOINT_CODES)),
+})
+TIME_PROGRAM_SCHEMA = vol.Schema({
+    vol.Required("kind"): vol.In(["heating", "hot_water"]),
+    vol.Required("program"): vol.All(vol.Coerce(int), vol.Range(min=1, max=3)),
+    vol.Required("days"): vol.All(cv.ensure_list, [vol.In(list(WEEKDAYS))]),
+    vol.Required("switch_points"): vol.All(cv.ensure_list, [SLOT_SCHEMA], vol.Length(max=6)),
+})
+_KIND = {"heating": "ch_time_program", "hot_water": "dhw_time_program"}
+
+
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register the diagnostic read_object service."""
+    """Register the read_object (diagnostics) and set_time_program services."""
+
+    async def set_time_program(call: ServiceCall) -> None:
+        entries = hass.config_entries.async_loaded_entries(DOMAIN)
+        if not entries:
+            raise HomeAssistantError("No Remeha Bluetooth device set up")
+        coordinator = entries[0].runtime_data
+        slots = [(p["time"], p["type"]) for p in call.data["switch_points"]]
+        try:
+            encode_time_program_day(slots)  # validate before touching the heat pump
+            for day in call.data["days"]:
+                await coordinator.async_write_time_program(
+                    _KIND[call.data["kind"]], call.data["program"], day, slots)
+        except (ValueError, WriteError) as err:
+            raise HomeAssistantError(str(err)) from err
+
+    hass.services.async_register(
+        DOMAIN, "set_time_program", set_time_program, schema=TIME_PROGRAM_SCHEMA,
+    )
 
     async def read_object(call: ServiceCall) -> ServiceResponse:
         index = call.data["index"]
@@ -76,7 +118,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: RemehaConfigEntry) -> bo
         )
     _remove_unused_entities(
         hass, entry,
-        {e.key for e in coordinator.extras} | {c.key for c in coordinator.controls},
+        {e.key for e in coordinator.extras} | {c.key for c in coordinator.controls}
+        | set(coordinator.time_programs),
     )
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -89,7 +132,9 @@ def _remove_unused_entities(hass: HomeAssistant, entry: ConfigEntry, active: set
     prefix = f"{entry.data[CONF_ADDRESS]}_"
     for ent in er.async_entries_for_config_entry(registry, entry.entry_id):
         key = ent.unique_id.removeprefix(prefix)
-        if (key in BY_KEY or key in CONTROLS_BY_KEY) and key not in active:
+        known = (key in BY_KEY or key in CONTROLS_BY_KEY or key in MENU_CONTROLS_BY_KEY
+                 or key in TIME_PROGRAMS)
+        if known and key not in active:
             registry.async_remove(ent.entity_id)
 
 

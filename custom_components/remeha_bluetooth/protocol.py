@@ -122,6 +122,23 @@ def build_write(index: int, sub: int, value: bytes, element: int = 1) -> bytes:
     return _frame(body)
 
 
+MAX_WRITE_VALUE = 64
+
+
+def build_write_segments(index: int, sub: int, value: bytes, element: int = 1) -> list[bytes]:
+    """Write request (op 0x04) as BLE packets; values over 4 bytes (Structs such as a
+    19-byte time-program day) are split like GetList: seq 0x00, 0x01, ..., final 0xFF."""
+    if not value or len(value) > MAX_WRITE_VALUE:
+        raise ValueError(f"write value must be 1..{MAX_WRITE_VALUE} bytes")
+    if len(value) <= 4:
+        return [build_write(index, sub, value, element)]
+    body = bytes([
+        CHANNEL_CAN, FUNC_READ, 0x00, 0x00, 0x00, OP_WRITE_REQ, 0x00,
+        element & 0xFF, (index >> 8) & 0xFF, index & 0xFF, sub & 0xFF,
+    ]) + bytes(value)
+    return segment_frame(wrap_frame(body))
+
+
 @dataclass(frozen=True)
 class WriteResponse:
     node: int

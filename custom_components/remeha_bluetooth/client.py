@@ -202,7 +202,8 @@ class RemehaSession:
         await self.read(index, sub, element, timeout=3.0)  # the app always reads first
         self._drain(self._rsp)
         asm = P.Reassembler()
-        await self._write(REQ, P.build_write(index, sub, value, element))
+        for pkt in P.build_write_segments(index, sub, value, element):
+            await self._write(REQ, pkt)
         deadline = time.monotonic() + timeout
         resp: P.WriteResponse | None = None
         while (left := deadline - time.monotonic()) > 0:

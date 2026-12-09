@@ -18,30 +18,84 @@ controls = importlib.import_module("remeha_pkg.controls")
 
 TEXT = {
     "en": {
-        "init_title": "Which sensors?",
-        "init_desc": "**Simple**: the standard set (temperatures, COP, energy, status, power).\n\n**Advanced**: choose yourself from the full list of datapoints.",
-        "mode": "Mode",
+        "init_title": "Which sensors and settings?",
+        "init_desc": "**Simple**: the standard set (temperatures, COP, energy, status, power).\n\n**Tuner**: Simple plus hot water / silent mode / summer-winter settings, the heating curve, status and error codes and the weekly time programs.\n\n**Advanced**: the Tuner set ticked, plus choose yourself from the full list (including every writable setting the heat pump reports).",
+        "mode": "Level",
         "simple": "Simple (recommended)",
+        "tuner": "Tuner: settings for fine-tuning",
         "advanced": "Advanced: choose from the full list",
+        "reset": "Reset to default selection",
+        "reset_desc": "Put the ticked datapoints and settings back to the defaults of the chosen level. Only changes which entities Home Assistant shows; nothing is written to the heat pump.",
+        "controls": "Settings (writable)",
         "adv_title": "Choose datapoints",
         "adv_desc": "Tick what you want to see. Datapoints are read in batches over Bluetooth every 30 seconds. The code in brackets is the parameter code from the Remeha app.",
         "extras": "Datapoints",
         "allow_write": "Allow writing settings (experimental)",
-        "allow_write_desc": "Adds controls to change setpoints, zone mode and heating curve on the heat pump over Bluetooth. Off by default.",
+        "allow_write_desc": "Adds controls to change settings on the heat pump over Bluetooth (which ones depends on the level). Off by default.",
     },
     "nl": {
-        "init_title": "Welke sensoren?",
-        "init_desc": "**Eenvoudig**: de standaardset (temperaturen, COP, energie, status, vermogen).\n\n**Geavanceerd**: kies zelf uit de volledige lijst met datapunten.",
-        "mode": "Modus",
+        "init_title": "Welke sensoren en instellingen?",
+        "init_desc": "**Eenvoudig**: de standaardset (temperaturen, COP, energie, status, vermogen).\n\n**Tuner**: Eenvoudig plus instellingen voor warm water, stille modus en zomer/winter, de stooklijn, status- en foutcodes en de klokprogramma's.\n\n**Geavanceerd**: de Tuner-set aangevinkt, plus zelf kiezen uit de volledige lijst (inclusief elke schrijfbare instelling die de warmtepomp meldt).",
+        "mode": "Niveau",
         "simple": "Eenvoudig (aanbevolen)",
+        "tuner": "Tuner: instellingen voor fijnafstemming",
         "advanced": "Geavanceerd: kies uit de volledige lijst",
+        "reset": "Terug naar standaardselectie",
+        "reset_desc": "Zet de aangevinkte datapunten en instellingen terug naar de standaard van het gekozen niveau. Verandert alleen welke entiteiten Home Assistant toont; er wordt niets naar de warmtepomp geschreven.",
+        "controls": "Instellingen (schrijfbaar)",
         "adv_title": "Kies datapunten",
         "adv_desc": "Vink aan wat je wilt zien. Datapunten worden gebundeld per 30 seconden over Bluetooth uitgelezen. De code tussen haakjes is de parametercode uit de Remeha-app.",
         "extras": "Datapunten",
         "allow_write": "Instellingen laten schrijven (experimenteel)",
-        "allow_write_desc": "Voegt bedieningselementen toe om setpunten, zonemodus en stooklijn via Bluetooth op de warmtepomp aan te passen. Standaard uit.",
+        "allow_write_desc": "Voegt bedieningselementen toe om instellingen van de warmtepomp via Bluetooth aan te passen (welke hangt af van het niveau). Standaard uit.",
     },
 }
+
+SERVICE_TEXT = {
+    "en": {
+        "name": "Set time program",
+        "description": "Write the switch points of one or more days of a weekly program to the heat pump. Needs 'Allow writing settings'. Read back after writing.",
+        "fields": {
+            "kind": {"name": "Program for", "description": "heating or hot_water"},
+            "program": {"name": "Program", "description": "Weekly program 1, 2 or 3"},
+            "days": {"name": "Days", "description": "Days to set (monday ... sunday)"},
+            "switch_points": {"name": "Switch points",
+                              "description": "Up to 6, ascending: {time: HH:MM (10-minute steps), type: eco | comfort | away | morning | evening | custom}"},
+        },
+    },
+    "nl": {
+        "name": "Klokprogramma instellen",
+        "description": "Schrijf de schakelmomenten van een of meer dagen van een weekprogramma naar de warmtepomp. Vereist 'Instellingen laten schrijven'. Wordt na het schrijven teruggelezen.",
+        "fields": {
+            "kind": {"name": "Programma voor", "description": "heating (verwarming) of hot_water (warm water)"},
+            "program": {"name": "Programma", "description": "Weekprogramma 1, 2 of 3"},
+            "days": {"name": "Dagen", "description": "Dagen om in te stellen (monday ... sunday)"},
+            "switch_points": {"name": "Schakelmomenten",
+                              "description": "Maximaal 6, oplopend: {time: HH:MM (stappen van 10 minuten), type: eco | comfort | away | morning | evening | custom}"},
+        },
+    },
+}
+
+CONTROL_STATES = {
+    "en": {
+        "set_dhw_mode": {"scheduling": "Schedule", "manual": "Manual", "off": "Off"},
+        "set_dhw_boost": {"heat_pump_only": "ECO (heat pump only)",
+                          "heat_pump_and_backup": "Comfort (heat pump + backup)"},
+        "set_ch_time_program": {"program_1": "Program 1", "program_2": "Program 2",
+                                "program_3": "Program 3"},
+        "set_silent_level": {"off": "Off", "level_1": "Level 1", "level_2": "Level 2"},
+    },
+    "nl": {
+        "set_dhw_mode": {"scheduling": "Klokprogramma", "manual": "Handmatig", "off": "Uit"},
+        "set_dhw_boost": {"heat_pump_only": "ECO (alleen warmtepomp)",
+                          "heat_pump_and_backup": "Comfort (warmtepomp + bijverwarming)"},
+        "set_ch_time_program": {"program_1": "Programma 1", "program_2": "Programma 2",
+                                "program_3": "Programma 3"},
+        "set_silent_level": {"off": "Uit", "level_1": "Niveau 1", "level_2": "Niveau 2"},
+    },
+}
+for _l in CONTROL_STATES.values():
+    _l["set_dhw_time_program"] = _l["set_ch_time_program"]
 
 ENUM_STATES = {
     "en": {
@@ -137,10 +191,12 @@ def update(path: Path, lang: str) -> None:
     data["options"] = {
         "step": {
             "init": {"title": t["init_title"], "description": t["init_desc"],
-                     "data": {"mode": t["mode"], "allow_write": t["allow_write"]},
-                     "data_description": {"allow_write": t["allow_write_desc"]}},
+                     "data": {"mode": t["mode"], "allow_write": t["allow_write"],
+                              "reset_selection": t["reset"]},
+                     "data_description": {"allow_write": t["allow_write_desc"],
+                                          "reset_selection": t["reset_desc"]}},
             "advanced": {"title": t["adv_title"], "description": t["adv_desc"],
-                         "data": {"extras": t["extras"]}},
+                         "data": {"extras": t["extras"], "controls": t["controls"]}},
         }
     }
     labels = {}
@@ -152,16 +208,22 @@ def update(path: Path, lang: str) -> None:
             entry["state"] = ENUM_STATES[lang][e.key]
         data["entity"].setdefault(platform, {})[e.key] = entry
         labels[e.key] = f"{name} ({e.code})" if e.code else name
+    for key, (name_en, name_nl, _sel, _bases) in catalog.TIME_PROGRAMS.items():
+        name = name_nl if lang == "nl" else name_en
+        data["entity"].setdefault("sensor", {})[key] = {"name": name}
+        labels[key] = name
     zone_states = {k: v for k, v in ENUM_STATES[lang]["zone_mode"].items()
                    if k in controls.ZONE_MODE.values()}
     for c in controls.CONTROLS:
         name = c.name_nl if lang == "nl" else c.name
         entry = {"name": f"{name} ({c.code})"}
         if c.platform == "select":
-            entry["state"] = zone_states
+            entry["state"] = CONTROL_STATES[lang].get(c.key, zone_states)
         data["entity"].setdefault(c.platform, {})[c.key] = entry
+    data.setdefault("services", {})["set_time_program"] = SERVICE_TEXT[lang]
     data["selector"] = {
-        "mode": {"options": {"simple": t["simple"], "advanced": t["advanced"]}},
+        "mode": {"options": {"simple": t["simple"], "tuner": t["tuner"],
+                             "advanced": t["advanced"]}},
         "extras": {"options": labels},
     }
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

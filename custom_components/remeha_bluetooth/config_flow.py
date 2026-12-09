@@ -20,16 +20,20 @@ from homeassistant.config_entries import (
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import callback
 from homeassistant.helpers.selector import (
+    SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
 )
 
-from .catalog import DEFAULT_KEYS, extras_for_model
+from .catalog import TIME_PROGRAMS, extras_for_model
 from .client import AuthError
 from .const import (
     BDR_MANUFACTURER_ID,
     CONF_ALLOW_WRITE,
+    CONF_CONTROLS,
+    CONF_RESET_SELECTION,
+    MODES,
     CONF_EXTRAS,
     CONF_MODE,
     CONF_MODEL,
@@ -40,7 +44,14 @@ from .const import (
     MODE_SIMPLE,
     NAME_PREFIXES,
 )
-from .coordinator import CannotConnect, async_open_session
+from .controls import CONTROLS
+from .coordinator import (
+    CannotConnect,
+    async_open_session,
+    default_control_keys,
+    default_keys,
+)
+from .menu_controls import MENU_CONTROLS, MENU_MODELS
 from .pairing import InvalidPin, PairingError
 
 _LOGGER = logging.getLogger(__name__)
@@ -162,59 +173,95 @@ class RemehaConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class RemehaOptionsFlow(OptionsFlowWithReload):
-    """Simple = the standard sensors. Advanced = tick any datapoint from the list."""
+    """Simple / Tuner = a fixed set. Advanced = tick datapoints and settings yourself.
+
+    'Reset to default selection' puts the ticked lists back to the level's defaults.
+    It only changes which entities Home Assistant shows; nothing is written to the
+    heat pump.
+    """
+
+    def _model(self) -> str | None:
+        runtime = getattr(self.config_entry, "runtime_data", None)
+        return (getattr(runtime, "model_code", None) if runtime else None) or \
+            self.config_entry.data.get(CONF_MODEL)
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         if user_input is not None:
             self._allow_write = bool(user_input.get(CONF_ALLOW_WRITE, False))
-            if user_input[CONF_MODE] == MODE_ADVANCED:
+            self._reset = bool(user_input.get(CONF_RESET_SELECTION, False))
+            mode = user_input[CONF_MODE]
+            if mode == MODE_ADVANCED:
                 return await self.async_step_advanced()
-            return self.async_create_entry(
-                data={CONF_MODE: MODE_SIMPLE, CONF_ALLOW_WRITE: self._allow_write}
-            )
+            data: dict[str, Any] = {CONF_MODE: mode, CONF_ALLOW_WRITE: self._allow_write}
+            if not self._reset:  # keep an earlier Advanced pick for when they switch back
+                for k in (CONF_EXTRAS, CONF_CONTROLS):
+                    if k in self.config_entry.options:
+                        data[k] = self.config_entry.options[k]
+            return self.async_create_entry(data=data)
         mode = self.config_entry.options.get(CONF_MODE, MODE_SIMPLE)
         allow = self.config_entry.options.get(CONF_ALLOW_WRITE, False)
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema({
                 vol.Required(CONF_MODE, default=mode): SelectSelector(SelectSelectorConfig(
-                    options=[MODE_SIMPLE, MODE_ADVANCED],
+                    options=MODES,
                     translation_key=CONF_MODE,
                     mode=SelectSelectorMode.LIST,
                 )),
                 vol.Required(CONF_ALLOW_WRITE, default=allow): bool,
+                vol.Required(CONF_RESET_SELECTION, default=False): bool,
             }),
         )
 
     async def async_step_advanced(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
+        allow = getattr(self, "_allow_write",
+                        self.config_entry.options.get(CONF_ALLOW_WRITE, False))
         if user_input is not None and CONF_EXTRAS in user_input:
-            return self.async_create_entry(
-                data={
-                    CONF_MODE: MODE_ADVANCED,
-                    CONF_EXTRAS: user_input[CONF_EXTRAS],
-                    CONF_ALLOW_WRITE: getattr(
-                        self, "_allow_write",
-                        self.config_entry.options.get(CONF_ALLOW_WRITE, False),
-                    ),
-                }
+            data = {
+                CONF_MODE: MODE_ADVANCED,
+                CONF_EXTRAS: user_input[CONF_EXTRAS],
+                CONF_ALLOW_WRITE: allow,
+            }
+            data[CONF_CONTROLS] = user_input.get(
+                CONF_CONTROLS, self.config_entry.options.get(
+                    CONF_CONTROLS, default_control_keys(MODE_ADVANCED))
             )
-        runtime = getattr(self.config_entry, "runtime_data", None)
-        model = (getattr(runtime, "model_code", None) if runtime else None) or self.config_entry.data.get(CONF_MODEL)
-        available = [e.key for e in extras_for_model(model)]
-        available_set = set(available)
-        chosen = [k for k in self.config_entry.options.get(CONF_EXTRAS, DEFAULT_KEYS) if k in available_set]
-        return self.async_show_form(
-            step_id="advanced",
-            data_schema=vol.Schema({
-                vol.Optional(CONF_EXTRAS, default=chosen): SelectSelector(SelectSelectorConfig(
-                    options=available,
-                    translation_key=CONF_EXTRAS,
-                    multiple=True,
-                    mode=SelectSelectorMode.LIST,
-                )),
-            }),
-        )
+            return self.async_create_entry(data=data)
+
+        model = self._model()
+        reset = getattr(self, "_reset", False)
+        opts = self.config_entry.options
+
+        available = [e.key for e in extras_for_model(model)] + list(TIME_PROGRAMS)
+        avail_set = set(available)
+        saved = None if reset else opts.get(CONF_EXTRAS)
+        chosen = [k for k in (saved or default_keys(MODE_ADVANCED)) if k in avail_set]
+        schema: dict = {
+            vol.Optional(CONF_EXTRAS, default=chosen): SelectSelector(SelectSelectorConfig(
+                options=available,
+                translation_key=CONF_EXTRAS,
+                multiple=True,
+                mode=SelectSelectorMode.LIST,
+            )),
+        }
+        if allow:
+            controls = list(CONTROLS) + (list(MENU_CONTROLS) if model in MENU_MODELS else [])
+            ctl_options = [
+                SelectOptionDict(
+                    value=c.key,
+                    label=f"{c.code} {c.name}" if c.generated else c.label,
+                )
+                for c in controls
+            ]
+            ctl_set = {c.key for c in controls}
+            saved_c = None if reset else opts.get(CONF_CONTROLS)
+            chosen_c = [k for k in (saved_c or default_control_keys(MODE_ADVANCED)) if k in ctl_set]
+            schema[vol.Optional(CONF_CONTROLS, default=chosen_c)] = SelectSelector(
+                SelectSelectorConfig(options=ctl_options, multiple=True,
+                                     mode=SelectSelectorMode.DROPDOWN)
+            )
+        return self.async_show_form(step_id="advanced", data_schema=vol.Schema(schema))
