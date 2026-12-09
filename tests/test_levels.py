@@ -233,10 +233,11 @@ async def test_session_segmented_write_reads_back():
             frame = bytes([0xFF]) + P.wrap_frame(body)  # hand a whole frame to the parent
             await super().write_gatt_char(uuid, frame, response)
 
-    gw = SegGateway({(0x3431, 1): LIVE_DAY})
+    gw = SegGateway({(0x3431, 1): bytes(len(LIVE_DAY))})
     s = RemehaSession(gw)
     await gw.start_notify(C.RSP, lambda _c, d: s._rsp.put_nowait(bytes(d)))
     assert await s.write(0x3431, 1, LIVE_DAY) == LIVE_DAY
+    assert len(gw.writes) == 1
 
 
 async def test_set_time_program_service(hass):
