@@ -22,12 +22,12 @@ from .catalog import (
 from .client import WriteError
 from .controls import CONTROLS_BY_KEY
 from .menu_controls import MENU_CONTROLS_BY_KEY
-from .const import CONF_MODEL, DOMAIN
+from .const import CONF_MODEL, DOMAIN, THERMOSTAT_KEY
 from .coordinator import RemehaCoordinator
 from .pairing import async_remove_bond
 
 PLATFORMS = [
-    Platform.BINARY_SENSOR, Platform.NUMBER, Platform.SELECT, Platform.SENSOR,
+    Platform.BINARY_SENSOR, Platform.CLIMATE, Platform.NUMBER, Platform.SELECT, Platform.SENSOR,
     Platform.SWITCH, Platform.TIME,
 ]
 
@@ -119,7 +119,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: RemehaConfigEntry) -> bo
     _remove_unused_entities(
         hass, entry,
         {e.key for e in coordinator.extras} | {c.key for c in coordinator.controls}
-        | set(coordinator.time_programs),
+        | set(coordinator.time_programs) | ({THERMOSTAT_KEY} if coordinator.climate else set()),
     )
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -133,7 +133,7 @@ def _remove_unused_entities(hass: HomeAssistant, entry: ConfigEntry, active: set
     for ent in er.async_entries_for_config_entry(registry, entry.entry_id):
         key = ent.unique_id.removeprefix(prefix)
         known = (key in BY_KEY or key in CONTROLS_BY_KEY or key in MENU_CONTROLS_BY_KEY
-                 or key in TIME_PROGRAMS)
+                 or key in TIME_PROGRAMS or key == THERMOSTAT_KEY)
         if known and key not in active:
             registry.async_remove(ent.entity_id)
 

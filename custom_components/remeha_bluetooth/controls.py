@@ -176,3 +176,28 @@ CONTROLS: tuple[Control, ...] = (
 CONTROLS_BY_KEY = {c.key: c for c in CONTROLS}
 SIMPLE_CONTROL_KEYS = [c.key for c in CONTROLS if c.level == LEVEL_SIMPLE]
 TUNER_CONTROL_KEYS = [c.key for c in CONTROLS]
+
+# --- Thermostat (climate entity, zone CIRCA) -------------------------------------
+# Shown on every level once "Allow writing settings" is on. These controls are written
+# only by the thermostat itself. CP140 and AP015 were NOT write-tested live (no cooling here).
+COOLING_CONFIG = {0: "off", 1: "active", 2: "free"}
+
+CLIMATE_CONTROLS: tuple[Control, ...] = (
+    CONTROLS_BY_KEY["set_zone_mode"],
+    CONTROLS_BY_KEY["set_manual_room_setpoint"],
+    CONTROLS_BY_KEY["set_temporary_room_setpoint"],
+    Control("set_cooling_room_setpoint", "Cooling room setpoint", "Koelsetpunt kamer",
+            "CP140", 0x3412, 1, "u16", 10, "°C", 20, 30, 0.5),
+    Control("set_forced_cooling", "Forced cooling", "Geforceerd koelen", "AP015",
+            0x3011, 0, "switch"),
+)
+CLIMATE_CONTROLS_BY_KEY = {c.key: c for c in CLIMATE_CONTROLS}
+
+# Extra values the thermostat needs (keys shared with catalog.py where they exist).
+# AP028 (0x301E:0, parApCooling) tells whether cooling is installed/enabled:
+# 0 = off, 1 = active cooling, 2 = free cooling. EHC-16 without cooling reads 0.
+CLIMATE_EXTRAS: tuple[Extra, ...] = (
+    Extra("cooling_config", "Cooling", "Koelen", "AP028", 0x301E, 0, "enum", 1, None,
+          "enum", None, enum_map=COOLING_CONFIG),
+    CLIMATE_CONTROLS_BY_KEY["set_forced_cooling"].as_extra(),
+)

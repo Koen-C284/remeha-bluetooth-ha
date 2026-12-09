@@ -474,6 +474,21 @@
       "set_silent_end": {
         "name": "Einde stille modus (HP095)"
       }
+    },
+    "climate": {
+      "thermostat": {
+        "name": "Thermostaat",
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "scheduling": "Klokprogramma",
+              "manual": "Handmatig",
+              "antifrost": "Vorstbeveiliging",
+              "temporary": "Tijdelijk"
+            }
+          }
+        }
+      }
     }
   },
   "device": {
