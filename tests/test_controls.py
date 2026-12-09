@@ -102,6 +102,16 @@ async def test_session_write_reads_back():
     assert gw.writes[0].hex(" ") == "ff 01 02 00 00 00 04 00 01 34 13 01 e6 00 6f 56"
 
 
+async def test_session_write_skips_unchanged():
+    gw = WriteGateway({(0x3413, 1): b"\xc8\x00"})
+    s = RemehaSession(gw)
+    from custom_components.remeha_bluetooth import client as C
+    await gw.start_notify(C.RSP, lambda _c, d: s._rsp.put_nowait(bytes(d)))
+    back = await s.write(0x3413, 1, b"\xc8\x00")
+    assert back == b"\xc8\x00"
+    assert gw.writes == []
+
+
 async def test_session_write_refused():
     gw = WriteGateway({(0x3413, 1): b"\xc8\x00"}, refuse=0x06090031)
     s = RemehaSession(gw)

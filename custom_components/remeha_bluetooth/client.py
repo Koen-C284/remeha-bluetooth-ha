@@ -197,9 +197,13 @@ class RemehaSession:
     ) -> bytes | None:
         """Read, write (op 0x04), read back. Returns the read-back bytes.
 
-        Raises WriteError when the device refuses (op 0x06) or does not answer.
+        Skips the write if the current value already matches. Raises WriteError
+        when the device refuses (op 0x06) or does not answer.
         """
-        await self.read(index, sub, element, timeout=3.0)  # the app always reads first
+        current = await self.read(index, sub, element, timeout=3.0)  # the app always reads first
+        if current == value:
+            _LOGGER.debug("Skip unchanged write 0x%04X:%d = %s", index, sub, value.hex())
+            return current
         self._drain(self._rsp)
         asm = P.Reassembler()
         for pkt in P.build_write_segments(index, sub, value, element):
