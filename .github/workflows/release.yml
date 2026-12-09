@@ -1,0 +1,64 @@
+name: Release
+
+# Every push to main (= a merged PR): run the tests, then publish a GitHub
+# release for the version in manifest.json if that version has no tag yet.
+# HACS / the HA Marketplace offer the update from that release.
+# Bump "version" in custom_components/remeha_bluetooth/manifest.json in a PR
+# to ship a new release; merges without a version bump release nothing.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+      - run: pip install pytest-homeassistant-custom-component
+      - run: pytest -q
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Read version from manifest.json
+        id: version
+        run: |
+          version=$(jq -r .version custom_components/remeha_bluetooth/manifest.json)
+          echo "tag=v${version}" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/v${version}" >/dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "v${version} already released; bump the version in manifest.json to release." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Zip the integration
+        if: steps.version.outputs.exists == 'false'
+        run: cd custom_components/remeha_bluetooth && zip -r ../../remeha_bluetooth.zip . -x '__pycache__/*'
+
+      - name: Create release
+        if: steps.version.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.version.outputs.tag }}" remeha_bluetooth.zip \
+            --target "${{ github.sha }}" \
+            --title "${{ steps.version.outputs.tag }}" \
+            --generate-notes

@@ -153,6 +153,10 @@ pytest                        # flow + sensor + protocol tests with a fake gatew
 python3 tools/try_client.py   # talk to a real module from a Linux laptop
 ```
 
+**Releases are automatic:** bump `version` in `custom_components/remeha_bluetooth/manifest.json`
+in your PR. After it is merged to `main`, GitHub Actions runs the tests and publishes release
+`v<version>` (with release notes from the merged PRs). Merges without a version bump release nothing.
+
 ## Support
 
 [!["Buy Me A Coffee"](https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png)](https://www.buymeacoffee.com/muino)
