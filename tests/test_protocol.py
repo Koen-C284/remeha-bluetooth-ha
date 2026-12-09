@@ -402,8 +402,9 @@ def test_model_filtering():
     }
     assert absent.isdisjoint(ehc07)
     assert absent.issubset(ehc16)
-    assert ehc16 == all_keys
+    assert ehc16 == all_keys - {"backup_power"}  # Confida has no backup boiler
     assert len(ehc07) == len(all_keys) - len(absent)
+    assert "backup_power" in ehc07
 
 
 def test_translations():

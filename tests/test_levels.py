@@ -56,6 +56,16 @@ def test_extras_per_level():
     assert [e.key for e in picked] == ["water_flow"]
 
 
+def test_backup_power_hidden_on_ehc16():
+    # Live EHC-16 (Confida): HM040 0x4328 -> SDO abort 0x06010000 (no backup boiler)
+    pick = {"mode": "advanced", "extras": ["backup_power", "room_temperature"]}
+    assert [e.key for e in active_extras(_entry(pick))] == ["room_temperature"]
+    assert [e.key for e in active_extras(_entry(pick, model="EHC-07"))] == [
+        "backup_power", "room_temperature"]
+    # CM030 0x5404:1 without a room sensor answers 0x8000 -> no value, not -3276.8
+    assert decode_raw("i16", b"\x00\x80", 10) is None
+
+
 def test_controls_per_level():
     assert active_controls(_entry({"mode": "tuner"})) == []  # writing off
     simple = [c.key for c in active_controls(_entry({"mode": "simple", "allow_write": True}))]
