@@ -44,6 +44,8 @@ class Extra:
 
 
 _NO_EHC07 = frozenset({"EHC-07"})
+# Confida (EHC-16) has no backup boiler: HM040 0x4328 aborts with 0x06010000.
+_NO_EHC16 = frozenset({"EHC-16"})
 
 
 def _t(key, name, nl, code, index, sub=0, scale=100, **kw) -> Extra:
@@ -80,7 +82,7 @@ EXTRAS: tuple[Extra, ...] = (
     Extra("odu_modulation", "Outdoor unit modulation", "Modulatie buitenunit", "",
           0x434B, 0, "u8", 1, None, None, precision=0),
     Extra("backup_power", "Backup boiler output power", "Vermogen bijverwarming", "HM040",
-          0x4328, 0, "u8", 1, "%", None, precision=0),
+          0x4328, 0, "u8", 1, "%", None, precision=0, unsupported_models=_NO_EHC16),
     Extra("supply_voltage", "Outdoor unit supply voltage", "Voedingsspanning buitenunit",
           "HM096", 0x4379, 0, "u16", 1, "V", "voltage", precision=0, diagnostic=True,
           unsupported_models=_NO_EHC07),
