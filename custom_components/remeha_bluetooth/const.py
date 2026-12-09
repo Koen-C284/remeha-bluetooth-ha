@@ -16,8 +16,13 @@ UPDATE_INTERVAL_S = 30
 CONF_MODE = "mode"
 CONF_EXTRAS = "extras"
 CONF_ALLOW_WRITE = "allow_write"
+CONF_CONTROLS = "controls"
+CONF_RESET_SELECTION = "reset_selection"
 MODE_SIMPLE = "simple"
+MODE_TUNER = "tuner"
 MODE_ADVANCED = "advanced"
+MODES = [MODE_SIMPLE, MODE_TUNER, MODE_ADVANCED]
+TIME_PROGRAM_INTERVAL_S = 600
 
 MODEL_NAMES: dict[str, str] = {
     "EHC-04": "Eria Tower (EHC-04)",

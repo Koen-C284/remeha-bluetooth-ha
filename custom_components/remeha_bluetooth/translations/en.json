@@ -319,6 +319,21 @@
       },
       "cooling_hours": {
         "name": "Cooling hours"
+      },
+      "blocking_code": {
+        "name": "Blocking code"
+      },
+      "locking_code": {
+        "name": "Locking code"
+      },
+      "warning_code": {
+        "name": "Warning code"
+      },
+      "ch_time_program": {
+        "name": "Heating time program"
+      },
+      "dhw_time_program": {
+        "name": "Hot water time program"
       }
     },
     "binary_sensor": {
@@ -348,6 +363,9 @@
       },
       "backup_2_active": {
         "name": "Backup stage 2 active"
+      },
+      "dhw_active": {
+        "name": "Hot water production active"
       }
     },
     "select": {
@@ -358,6 +376,45 @@
           "manual": "Manual",
           "antifrost": "Frost protection",
           "temporary": "Temporary"
+        }
+      },
+      "set_dhw_mode": {
+        "name": "Hot water mode (DP200)",
+        "state": {
+          "scheduling": "Schedule",
+          "manual": "Manual",
+          "off": "Off"
+        }
+      },
+      "set_dhw_boost": {
+        "name": "Hot water ECO / Comfort (DP051)",
+        "state": {
+          "heat_pump_only": "ECO (heat pump only)",
+          "heat_pump_and_backup": "Comfort (heat pump + backup)"
+        }
+      },
+      "set_ch_time_program": {
+        "name": "Heating time program (CP570)",
+        "state": {
+          "program_1": "Program 1",
+          "program_2": "Program 2",
+          "program_3": "Program 3"
+        }
+      },
+      "set_dhw_time_program": {
+        "name": "Hot water time program (DP060)",
+        "state": {
+          "program_1": "Program 1",
+          "program_2": "Program 2",
+          "program_3": "Program 3"
+        }
+      },
+      "set_silent_level": {
+        "name": "Silent mode level (HP058)",
+        "state": {
+          "off": "Off",
+          "level_1": "Level 1",
+          "level_2": "Level 2"
         }
       }
     },
@@ -379,6 +436,43 @@
       },
       "set_dhw_eco_setpoint": {
         "name": "Hot water eco setpoint (DP080)"
+      },
+      "set_summer_winter_threshold": {
+        "name": "Summer/winter threshold (AP073)"
+      },
+      "set_dhw_hysteresis": {
+        "name": "Hot water hysteresis (DP120)"
+      },
+      "set_dhw_max_run": {
+        "name": "Max hot water run time (DP047)"
+      },
+      "set_dhw_min_ch_time": {
+        "name": "Min. heating time between hot water runs (DP048)"
+      },
+      "set_bivalent_temperature": {
+        "name": "Bivalent temperature (HP000)"
+      },
+      "set_neutral_band": {
+        "name": "Neutral band summer/winter (AP075)"
+      }
+    },
+    "switch": {
+      "set_dhw_enabled": {
+        "name": "Hot water (AP017)"
+      },
+      "set_silent_mode": {
+        "name": "Silent mode (HP058)"
+      },
+      "set_forced_summer": {
+        "name": "Forced summer mode (AP074)"
+      }
+    },
+    "time": {
+      "set_silent_start": {
+        "name": "Silent mode start (HP094)"
+      },
+      "set_silent_end": {
+        "name": "Silent mode end (HP095)"
       }
     }
   },
@@ -405,26 +499,51 @@
           "description": "Array element (1, or 255 for scalar)"
         }
       }
+    },
+    "set_time_program": {
+      "name": "Set time program",
+      "description": "Write the switch points of one or more days of a weekly program to the heat pump. Needs 'Allow writing settings'. Read back after writing.",
+      "fields": {
+        "kind": {
+          "name": "Program for",
+          "description": "heating or hot_water"
+        },
+        "program": {
+          "name": "Program",
+          "description": "Weekly program 1, 2 or 3"
+        },
+        "days": {
+          "name": "Days",
+          "description": "Days to set (monday ... sunday)"
+        },
+        "switch_points": {
+          "name": "Switch points",
+          "description": "Up to 6, ascending: {time: HH:MM (10-minute steps), type: eco | comfort | away | morning | evening | custom}"
+        }
+      }
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Which sensors?",
-        "description": "**Simple**: the standard set (temperatures, COP, energy, status, power).\n\n**Advanced**: choose yourself from the full list of datapoints.",
+        "title": "Which sensors and settings?",
+        "description": "**Simple**: the standard set (temperatures, COP, energy, status, power).\n\n**Tuner**: Simple plus hot water / silent mode / summer-winter settings, the heating curve, status and error codes and the weekly time programs.\n\n**Advanced**: the Tuner set ticked, plus choose yourself from the full list (including every writable setting the heat pump reports).",
         "data": {
-          "mode": "Mode",
-          "allow_write": "Allow writing settings (experimental)"
+          "mode": "Level",
+          "allow_write": "Allow writing settings (experimental)",
+          "reset_selection": "Reset to default selection"
         },
         "data_description": {
-          "allow_write": "Adds controls to change setpoints, zone mode and heating curve on the heat pump over Bluetooth. Off by default."
+          "allow_write": "Adds controls to change settings on the heat pump over Bluetooth (which ones depends on the level). Off by default.",
+          "reset_selection": "Put the ticked datapoints and settings back to the defaults of the chosen level. Only changes which entities Home Assistant shows; nothing is written to the heat pump."
         }
       },
       "advanced": {
         "title": "Choose datapoints",
         "description": "Tick what you want to see. Datapoints are read in batches over Bluetooth every 30 seconds. The code in brackets is the parameter code from the Remeha app.",
         "data": {
-          "extras": "Datapoints"
+          "extras": "Datapoints",
+          "controls": "Settings (writable)"
         }
       }
     }
@@ -433,6 +552,7 @@
     "mode": {
       "options": {
         "simple": "Simple (recommended)",
+        "tuner": "Tuner: settings for fine-tuning",
         "advanced": "Advanced: choose from the full list"
       }
     },
@@ -502,7 +622,13 @@
         "backup_2_active": "Backup stage 2 active (HM013)",
         "heat_pump_error": "Heat pump error (HM007)",
         "frost_protection": "Frost protection",
-        "heating_enabled": "Heating enabled"
+        "heating_enabled": "Heating enabled",
+        "dhw_active": "Hot water production active (AM001)",
+        "blocking_code": "Blocking code (AM004)",
+        "locking_code": "Locking code (AM005)",
+        "warning_code": "Warning code",
+        "ch_time_program": "Heating time program",
+        "dhw_time_program": "Hot water time program"
       }
     }
   }

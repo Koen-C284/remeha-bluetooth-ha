@@ -11,7 +11,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import RemehaConfigEntry
 from .client import WriteError
 from .controls import Control
-from .entity import RemehaEntity
+from .entity import RemehaEntity, control_name
 
 
 async def async_setup_entry(
@@ -30,13 +30,14 @@ class RemehaNumber(RemehaEntity, NumberEntity):
 
     def __init__(self, coordinator, control: Control) -> None:
         super().__init__(coordinator, NumberEntityDescription(
-            key=control.key, translation_key=control.key,
+            key=control.key, translation_key=None if control.generated else control.key,
             native_unit_of_measurement=control.unit,
             native_min_value=control.min, native_max_value=control.max,
             native_step=control.step,
             entity_category=EntityCategory.CONFIG if control.config else None,
         ))
         self._control = control
+        control_name(self, control)
 
     @property
     def native_value(self) -> float | None:

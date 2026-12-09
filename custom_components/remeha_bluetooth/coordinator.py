@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from datetime import timedelta
 
 from bleak import BleakClient
@@ -16,17 +17,36 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from . import protocol as P
-from .catalog import BY_KEY, DEFAULT_KEYS, Extra
+from .catalog import (
+    BY_KEY,
+    DEFAULT_KEYS,
+    TIME_PROGRAMS,
+    TUNER_KEYS,
+    WEEKDAYS,
+    Extra,
+    decode_time_program_day,
+    encode_time_program_day,
+    time_program_object,
+)
 from .client import AuthError, RemehaData, RemehaSession, WriteError
-from .controls import CONTROLS, Control
+from .controls import (
+    CONTROLS_BY_KEY,
+    SIMPLE_CONTROL_KEYS,
+    TUNER_CONTROL_KEYS,
+    Control,
+)
+from .menu_controls import MENU_CONTROLS_BY_KEY, MENU_MODELS
 from .const import (
     CONF_ALLOW_WRITE,
+    CONF_CONTROLS,
     CONF_EXTRAS,
     CONF_MODE,
     CONF_MODEL,
     CONF_PIN,
     DOMAIN,
     MODE_ADVANCED,
+    MODE_TUNER,
+    TIME_PROGRAM_INTERVAL_S,
     UPDATE_INTERVAL_S,
 )
 from .pairing import InvalidPin, PairingError, async_ensure_paired
@@ -62,22 +82,57 @@ async def async_open_session(
     return client, session
 
 
+def default_keys(mode: str | None) -> list[str]:
+    """Default datapoint selection for a level (Advanced starts from Tuner)."""
+    return list(TUNER_KEYS) if mode in (MODE_TUNER, MODE_ADVANCED) else list(DEFAULT_KEYS)
+
+
+def default_control_keys(mode: str | None) -> list[str]:
+    """Default control selection for a level (Advanced starts from Tuner)."""
+    return list(TUNER_CONTROL_KEYS if mode in (MODE_TUNER, MODE_ADVANCED) else SIMPLE_CONTROL_KEYS)
+
+
+def selected_keys(entry: ConfigEntry) -> list[str]:
+    mode = entry.options.get(CONF_MODE)
+    if mode == MODE_ADVANCED:
+        return list(entry.options.get(CONF_EXTRAS, default_keys(mode)))
+    return default_keys(mode)
+
+
 def active_extras(entry: ConfigEntry, model_code: str | None = None) -> list[Extra]:
-    """Optional datapoints to read: defaults or Advanced picks supported by this model."""
-    keys = DEFAULT_KEYS
-    if entry.options.get(CONF_MODE) == MODE_ADVANCED:
-        keys = entry.options.get(CONF_EXTRAS, DEFAULT_KEYS)
+    """Optional datapoints to read for the chosen level, supported by this model."""
     model = model_code or entry.data.get(CONF_MODEL)
     return [
         BY_KEY[k]
-        for k in keys
+        for k in selected_keys(entry)
         if k in BY_KEY and (not model or model not in BY_KEY[k].unsupported_models)
     ]
 
 
-def active_controls(entry: ConfigEntry) -> list[Control]:
+def active_time_programs(entry: ConfigEntry) -> list[str]:
+    return [k for k in selected_keys(entry) if k in TIME_PROGRAMS]
+
+
+def control_by_key(key: str) -> Control | None:
+    return CONTROLS_BY_KEY.get(key) or MENU_CONTROLS_BY_KEY.get(key)
+
+
+def active_controls(entry: ConfigEntry, model_code: str | None = None) -> list[Control]:
     """Writable settings: only when the user switched on 'Allow writing'."""
-    return list(CONTROLS) if entry.options.get(CONF_ALLOW_WRITE, False) else []
+    if not entry.options.get(CONF_ALLOW_WRITE, False):
+        return []
+    mode = entry.options.get(CONF_MODE)
+    keys = default_control_keys(mode)
+    if mode == MODE_ADVANCED:
+        keys = entry.options.get(CONF_CONTROLS, keys)
+    model = model_code or entry.data.get(CONF_MODEL)
+    out = []
+    for k in keys:
+        c = control_by_key(k)
+        if c is None or (c.generated and model not in MENU_MODELS):
+            continue
+        out.append(c)
+    return out
 
 
 class RemehaCoordinator(DataUpdateCoordinator[RemehaData]):
@@ -97,7 +152,10 @@ class RemehaCoordinator(DataUpdateCoordinator[RemehaData]):
         self._session: RemehaSession | None = None
         self._lock = asyncio.Lock()
         self.extras: list[Extra] = active_extras(entry, self.model_code)
-        self.controls: list[Control] = active_controls(entry)
+        self.controls: list[Control] = active_controls(entry, self.model_code)
+        self.time_programs: list[str] = active_time_programs(entry)
+        self._tp_values: dict[str, dict] = {}
+        self._tp_read_at = 0.0
 
     @property
     def _reads(self) -> list[Extra]:
@@ -112,6 +170,7 @@ class RemehaCoordinator(DataUpdateCoordinator[RemehaData]):
             if self._session.device_model and self._session.device_model != self.model_code:
                 self.model_code = self._session.device_model
                 self.extras = active_extras(self.config_entry, self.model_code)
+                self.controls = active_controls(self.config_entry, self.model_code)
         return self._session
 
     async def _async_update_data(self) -> RemehaData:
@@ -120,7 +179,9 @@ class RemehaCoordinator(DataUpdateCoordinator[RemehaData]):
             for attempt in range(2 if was_connected else 1):
                 try:
                     session = await self._ensure_connected()
-                    return await session.read_all(self._reads)
+                    data = await session.read_all(self._reads)
+                    await self._read_time_programs(session, data)
+                    return data
                 except InvalidPin as err:
                     await self._close()
                     raise UpdateFailed("The gateway refused the PIN") from err
@@ -131,6 +192,25 @@ class RemehaCoordinator(DataUpdateCoordinator[RemehaData]):
                         continue
                     raise UpdateFailed(f"No connection with the heat pump: {err}") from err
             raise UpdateFailed("No connection with the heat pump")
+
+    async def _read_time_programs(self, session: RemehaSession, data: RemehaData) -> None:
+        """Read the selected weekly program(s), at most every 10 minutes (14 single reads)."""
+        if not self.time_programs:
+            return
+        if time.monotonic() - self._tp_read_at >= TIME_PROGRAM_INTERVAL_S or not self._tp_values:
+            for key in self.time_programs:
+                _l, _n, (sel_idx, sel_sub), bases = TIME_PROGRAMS[key]
+                sel = await session.read(sel_idx, sel_sub)
+                prog = sel[0] if sel and sel[0] < len(bases) else None
+                if prog is None:
+                    continue
+                days = {}
+                for i, day in enumerate(WEEKDAYS):
+                    days[day] = decode_time_program_day(await session.read(bases[prog] + i, 1))
+                self._tp_values[key] = {"program": prog + 1, "days": days}
+            self._tp_read_at = time.monotonic()
+        for key in self.time_programs:
+            data.values[key] = self._tp_values.get(key)
 
     async def async_read_detail(
         self, index: int, sub: int, element: int
@@ -153,6 +233,25 @@ class RemehaCoordinator(DataUpdateCoordinator[RemehaData]):
                 f"{control.code}: wrote {raw.hex()} but read back {back.hex()}"
             )
         await self.async_request_refresh()
+
+    async def async_write_time_program(self, key: str, program: int, day: str,
+                                       slots: list[tuple[str, str]]) -> bytes:
+        """Write one day of a weekly program (19-byte Struct, segmented write)."""
+        if not self.config_entry.options.get(CONF_ALLOW_WRITE, False):
+            raise WriteError("Writing is not enabled (options: Allow writing settings)")
+        index, sub = time_program_object(key, program, day)
+        raw = encode_time_program_day(slots)
+        async with self._lock:
+            session = await self._ensure_connected()
+            back = await session.write(index, sub, raw)
+        if back != raw:
+            raise WriteError(
+                f"Time program 0x{index:04X}:{sub}: wrote {raw.hex()} but read back "
+                f"{back.hex() if back else None}"
+            )
+        self._tp_read_at = 0.0  # re-read the programs on the next refresh
+        await self.async_request_refresh()
+        return raw
 
     async def async_read_raw(self, index: int, sub: int, element: int) -> bytes | None:
         """Read one object on the open session (diagnostics)."""

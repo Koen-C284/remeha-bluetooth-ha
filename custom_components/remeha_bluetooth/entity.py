@@ -37,3 +37,9 @@ class RemehaEntity(CoordinatorEntity[RemehaCoordinator]):
     @property
     def _value(self):
         return self.coordinator.data.values.get(self.entity_description.key)
+
+
+def control_name(entity: RemehaEntity, control) -> None:
+    """Generated (Advanced menu) settings have no translation: name them 'CODE name'."""
+    if control.generated:
+        entity._attr_name = f"{control.code} {control.name}"

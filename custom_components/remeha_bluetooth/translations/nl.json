@@ -319,6 +319,21 @@
       },
       "cooling_hours": {
         "name": "Uren koelen"
+      },
+      "blocking_code": {
+        "name": "Blokkeringscode"
+      },
+      "locking_code": {
+        "name": "Vergrendelingscode"
+      },
+      "warning_code": {
+        "name": "Waarschuwingscode"
+      },
+      "ch_time_program": {
+        "name": "Klokprogramma verwarming"
+      },
+      "dhw_time_program": {
+        "name": "Klokprogramma warm water"
       }
     },
     "binary_sensor": {
@@ -348,6 +363,9 @@
       },
       "backup_2_active": {
         "name": "Bijverwarming trap 2 aan"
+      },
+      "dhw_active": {
+        "name": "Warmwaterproductie actief"
       }
     },
     "select": {
@@ -358,6 +376,45 @@
           "manual": "Handmatig",
           "antifrost": "Vorstbeveiliging",
           "temporary": "Tijdelijk"
+        }
+      },
+      "set_dhw_mode": {
+        "name": "Warmwatermodus (DP200)",
+        "state": {
+          "scheduling": "Klokprogramma",
+          "manual": "Handmatig",
+          "off": "Uit"
+        }
+      },
+      "set_dhw_boost": {
+        "name": "Warm water ECO / Comfort (DP051)",
+        "state": {
+          "heat_pump_only": "ECO (alleen warmtepomp)",
+          "heat_pump_and_backup": "Comfort (warmtepomp + bijverwarming)"
+        }
+      },
+      "set_ch_time_program": {
+        "name": "Klokprogramma verwarming (CP570)",
+        "state": {
+          "program_1": "Programma 1",
+          "program_2": "Programma 2",
+          "program_3": "Programma 3"
+        }
+      },
+      "set_dhw_time_program": {
+        "name": "Klokprogramma warm water (DP060)",
+        "state": {
+          "program_1": "Programma 1",
+          "program_2": "Programma 2",
+          "program_3": "Programma 3"
+        }
+      },
+      "set_silent_level": {
+        "name": "Niveau stille modus (HP058)",
+        "state": {
+          "off": "Uit",
+          "level_1": "Niveau 1",
+          "level_2": "Niveau 2"
         }
       }
     },
@@ -379,6 +436,43 @@
       },
       "set_dhw_eco_setpoint": {
         "name": "Warmwater eco-temperatuur (DP080)"
+      },
+      "set_summer_winter_threshold": {
+        "name": "Zomer/winter-grens (AP073)"
+      },
+      "set_dhw_hysteresis": {
+        "name": "Hysterese warm water (DP120)"
+      },
+      "set_dhw_max_run": {
+        "name": "Max. duur warmwaterproductie (DP047)"
+      },
+      "set_dhw_min_ch_time": {
+        "name": "Min. verwarmingsduur tussen warmwaterruns (DP048)"
+      },
+      "set_bivalent_temperature": {
+        "name": "Bivalente temperatuur (HP000)"
+      },
+      "set_neutral_band": {
+        "name": "Neutrale band zomer/winter (AP075)"
+      }
+    },
+    "switch": {
+      "set_dhw_enabled": {
+        "name": "Warm water (AP017)"
+      },
+      "set_silent_mode": {
+        "name": "Stille modus (HP058)"
+      },
+      "set_forced_summer": {
+        "name": "Geforceerde zomermodus (AP074)"
+      }
+    },
+    "time": {
+      "set_silent_start": {
+        "name": "Start stille modus (HP094)"
+      },
+      "set_silent_end": {
+        "name": "Einde stille modus (HP095)"
       }
     }
   },
@@ -405,26 +499,51 @@
           "description": "Array element (1, or 255 for scalar)"
         }
       }
+    },
+    "set_time_program": {
+      "name": "Klokprogramma instellen",
+      "description": "Schrijf de schakelmomenten van een of meer dagen van een weekprogramma naar de warmtepomp. Vereist 'Instellingen laten schrijven'. Wordt na het schrijven teruggelezen.",
+      "fields": {
+        "kind": {
+          "name": "Programma voor",
+          "description": "heating (verwarming) of hot_water (warm water)"
+        },
+        "program": {
+          "name": "Programma",
+          "description": "Weekprogramma 1, 2 of 3"
+        },
+        "days": {
+          "name": "Dagen",
+          "description": "Dagen om in te stellen (monday ... sunday)"
+        },
+        "switch_points": {
+          "name": "Schakelmomenten",
+          "description": "Maximaal 6, oplopend: {time: HH:MM (stappen van 10 minuten), type: eco | comfort | away | morning | evening | custom}"
+        }
+      }
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Welke sensoren?",
-        "description": "**Eenvoudig**: de standaardset (temperaturen, COP, energie, status, vermogen).\n\n**Geavanceerd**: kies zelf uit de volledige lijst met datapunten.",
+        "title": "Welke sensoren en instellingen?",
+        "description": "**Eenvoudig**: de standaardset (temperaturen, COP, energie, status, vermogen).\n\n**Tuner**: Eenvoudig plus instellingen voor warm water, stille modus en zomer/winter, de stooklijn, status- en foutcodes en de klokprogramma's.\n\n**Geavanceerd**: de Tuner-set aangevinkt, plus zelf kiezen uit de volledige lijst (inclusief elke schrijfbare instelling die de warmtepomp meldt).",
         "data": {
-          "mode": "Modus",
-          "allow_write": "Instellingen laten schrijven (experimenteel)"
+          "mode": "Niveau",
+          "allow_write": "Instellingen laten schrijven (experimenteel)",
+          "reset_selection": "Terug naar standaardselectie"
         },
         "data_description": {
-          "allow_write": "Voegt bedieningselementen toe om setpunten, zonemodus en stooklijn via Bluetooth op de warmtepomp aan te passen. Standaard uit."
+          "allow_write": "Voegt bedieningselementen toe om instellingen van de warmtepomp via Bluetooth aan te passen (welke hangt af van het niveau). Standaard uit.",
+          "reset_selection": "Zet de aangevinkte datapunten en instellingen terug naar de standaard van het gekozen niveau. Verandert alleen welke entiteiten Home Assistant toont; er wordt niets naar de warmtepomp geschreven."
         }
       },
       "advanced": {
         "title": "Kies datapunten",
         "description": "Vink aan wat je wilt zien. Datapunten worden gebundeld per 30 seconden over Bluetooth uitgelezen. De code tussen haakjes is de parametercode uit de Remeha-app.",
         "data": {
-          "extras": "Datapunten"
+          "extras": "Datapunten",
+          "controls": "Instellingen (schrijfbaar)"
         }
       }
     }
@@ -433,6 +552,7 @@
     "mode": {
       "options": {
         "simple": "Eenvoudig (aanbevolen)",
+        "tuner": "Tuner: instellingen voor fijnafstemming",
         "advanced": "Geavanceerd: kies uit de volledige lijst"
       }
     },
@@ -502,7 +622,13 @@
         "backup_2_active": "Bijverwarming trap 2 aan (HM013)",
         "heat_pump_error": "Storing warmtepomp (HM007)",
         "frost_protection": "Vorstbeveiliging",
-        "heating_enabled": "Verwarmen ingeschakeld"
+        "heating_enabled": "Verwarmen ingeschakeld",
+        "dhw_active": "Warmwaterproductie actief (AM001)",
+        "blocking_code": "Blokkeringscode (AM004)",
+        "locking_code": "Vergrendelingscode (AM005)",
+        "warning_code": "Waarschuwingscode",
+        "ch_time_program": "Klokprogramma verwarming",
+        "dhw_time_program": "Klokprogramma warm water"
       }
     }
   }
