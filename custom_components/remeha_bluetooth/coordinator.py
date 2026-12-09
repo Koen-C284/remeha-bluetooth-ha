@@ -17,8 +17,10 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from . import protocol as P
 from .catalog import BY_KEY, DEFAULT_KEYS, Extra
-from .client import AuthError, RemehaData, RemehaSession
+from .client import AuthError, RemehaData, RemehaSession, WriteError
+from .controls import CONTROLS, Control
 from .const import (
+    CONF_ALLOW_WRITE,
     CONF_EXTRAS,
     CONF_MODE,
     CONF_MODEL,
@@ -73,6 +75,11 @@ def active_extras(entry: ConfigEntry, model_code: str | None = None) -> list[Ext
     ]
 
 
+def active_controls(entry: ConfigEntry) -> list[Control]:
+    """Writable settings: only when the user switched on 'Allow writing'."""
+    return list(CONTROLS) if entry.options.get(CONF_ALLOW_WRITE, False) else []
+
+
 class RemehaCoordinator(DataUpdateCoordinator[RemehaData]):
     """Keeps the BLE session open and reads all values every interval."""
 
@@ -90,6 +97,11 @@ class RemehaCoordinator(DataUpdateCoordinator[RemehaData]):
         self._session: RemehaSession | None = None
         self._lock = asyncio.Lock()
         self.extras: list[Extra] = active_extras(entry, self.model_code)
+        self.controls: list[Control] = active_controls(entry)
+
+    @property
+    def _reads(self) -> list[Extra]:
+        return self.extras + [c.as_extra() for c in self.controls]
 
     async def _ensure_connected(self) -> RemehaSession:
         if self._client is None or not self._client.is_connected or self._session is None:
@@ -108,7 +120,7 @@ class RemehaCoordinator(DataUpdateCoordinator[RemehaData]):
             for attempt in range(2 if was_connected else 1):
                 try:
                     session = await self._ensure_connected()
-                    return await session.read_all(self.extras)
+                    return await session.read_all(self._reads)
                 except InvalidPin as err:
                     await self._close()
                     raise UpdateFailed("The gateway refused the PIN") from err
@@ -127,6 +139,20 @@ class RemehaCoordinator(DataUpdateCoordinator[RemehaData]):
         async with self._lock:
             session = await self._ensure_connected()
             return await session.read_detail(index, sub, element)
+
+    async def async_write(self, control: Control, value: float | str) -> None:
+        """Write one setting (read -> write -> read back), then refresh all values."""
+        if control not in self.controls:
+            raise WriteError("Writing is not enabled for this setting")
+        raw = control.encode(value)
+        async with self._lock:
+            session = await self._ensure_connected()
+            back = await session.write(control.index, control.sub, raw)
+        if back is not None and back[: len(raw)] != raw:
+            raise WriteError(
+                f"{control.code}: wrote {raw.hex()} but read back {back.hex()}"
+            )
+        await self.async_request_refresh()
 
     async def async_read_raw(self, index: int, sub: int, element: int) -> bytes | None:
         """Read one object on the open session (diagnostics)."""

@@ -29,6 +29,7 @@ from .catalog import DEFAULT_KEYS, extras_for_model
 from .client import AuthError
 from .const import (
     BDR_MANUFACTURER_ID,
+    CONF_ALLOW_WRITE,
     CONF_EXTRAS,
     CONF_MODE,
     CONF_MODEL,
@@ -167,10 +168,14 @@ class RemehaOptionsFlow(OptionsFlowWithReload):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         if user_input is not None:
+            self._allow_write = bool(user_input.get(CONF_ALLOW_WRITE, False))
             if user_input[CONF_MODE] == MODE_ADVANCED:
                 return await self.async_step_advanced()
-            return self.async_create_entry(data={CONF_MODE: MODE_SIMPLE})
+            return self.async_create_entry(
+                data={CONF_MODE: MODE_SIMPLE, CONF_ALLOW_WRITE: self._allow_write}
+            )
         mode = self.config_entry.options.get(CONF_MODE, MODE_SIMPLE)
+        allow = self.config_entry.options.get(CONF_ALLOW_WRITE, False)
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema({
@@ -179,6 +184,7 @@ class RemehaOptionsFlow(OptionsFlowWithReload):
                     translation_key=CONF_MODE,
                     mode=SelectSelectorMode.LIST,
                 )),
+                vol.Required(CONF_ALLOW_WRITE, default=allow): bool,
             }),
         )
 
@@ -187,7 +193,14 @@ class RemehaOptionsFlow(OptionsFlowWithReload):
     ) -> ConfigFlowResult:
         if user_input is not None and CONF_EXTRAS in user_input:
             return self.async_create_entry(
-                data={CONF_MODE: MODE_ADVANCED, CONF_EXTRAS: user_input[CONF_EXTRAS]}
+                data={
+                    CONF_MODE: MODE_ADVANCED,
+                    CONF_EXTRAS: user_input[CONF_EXTRAS],
+                    CONF_ALLOW_WRITE: getattr(
+                        self, "_allow_write",
+                        self.config_entry.options.get(CONF_ALLOW_WRITE, False),
+                    ),
+                }
             )
         runtime = getattr(self.config_entry, "runtime_data", None)
         model = (getattr(runtime, "model_code", None) if runtime else None) or self.config_entry.data.get(CONF_MODEL)

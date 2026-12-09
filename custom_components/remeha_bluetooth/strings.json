@@ -349,6 +349,37 @@
       "backup_2_active": {
         "name": "Backup stage 2 active"
       }
+    },
+    "select": {
+      "set_zone_mode": {
+        "name": "Zone mode (CP320)",
+        "state": {
+          "scheduling": "Schedule",
+          "manual": "Manual",
+          "antifrost": "Frost protection",
+          "temporary": "Temporary"
+        }
+      }
+    },
+    "number": {
+      "set_manual_room_setpoint": {
+        "name": "Manual room setpoint (CP200)"
+      },
+      "set_temporary_room_setpoint": {
+        "name": "Temporary room setpoint (CP510)"
+      },
+      "set_heating_curve_slope": {
+        "name": "Heating curve slope (CP230)"
+      },
+      "set_heating_curve_base": {
+        "name": "Heating curve base point (CP210)"
+      },
+      "set_dhw_comfort_setpoint": {
+        "name": "Hot water comfort setpoint (DP070)"
+      },
+      "set_dhw_eco_setpoint": {
+        "name": "Hot water eco setpoint (DP080)"
+      }
     }
   },
   "device": {
@@ -382,7 +413,11 @@
         "title": "Which sensors?",
         "description": "**Simple**: the standard set (temperatures, COP, energy, status, power).\n\n**Advanced**: choose yourself from the full list of datapoints.",
         "data": {
-          "mode": "Mode"
+          "mode": "Mode",
+          "allow_write": "Allow writing settings (experimental)"
+        },
+        "data_description": {
+          "allow_write": "Adds controls to change setpoints, zone mode and heating curve on the heat pump over Bluetooth. Off by default."
         }
       },
       "advanced": {

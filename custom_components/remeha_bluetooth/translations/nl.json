@@ -349,6 +349,37 @@
       "backup_2_active": {
         "name": "Bijverwarming trap 2 aan"
       }
+    },
+    "select": {
+      "set_zone_mode": {
+        "name": "Zonemodus (CP320)",
+        "state": {
+          "scheduling": "Klokprogramma",
+          "manual": "Handmatig",
+          "antifrost": "Vorstbeveiliging",
+          "temporary": "Tijdelijk"
+        }
+      }
+    },
+    "number": {
+      "set_manual_room_setpoint": {
+        "name": "Handmatige kamertemperatuur (CP200)"
+      },
+      "set_temporary_room_setpoint": {
+        "name": "Tijdelijke kamertemperatuur (CP510)"
+      },
+      "set_heating_curve_slope": {
+        "name": "Stooklijn helling (CP230)"
+      },
+      "set_heating_curve_base": {
+        "name": "Stooklijn voetpunt (CP210)"
+      },
+      "set_dhw_comfort_setpoint": {
+        "name": "Warmwater comforttemperatuur (DP070)"
+      },
+      "set_dhw_eco_setpoint": {
+        "name": "Warmwater eco-temperatuur (DP080)"
+      }
     }
   },
   "device": {
@@ -382,7 +413,11 @@
         "title": "Welke sensoren?",
         "description": "**Eenvoudig**: de standaardset (temperaturen, COP, energie, status, vermogen).\n\n**Geavanceerd**: kies zelf uit de volledige lijst met datapunten.",
         "data": {
-          "mode": "Modus"
+          "mode": "Modus",
+          "allow_write": "Instellingen laten schrijven (experimenteel)"
+        },
+        "data_description": {
+          "allow_write": "Voegt bedieningselementen toe om setpunten, zonemodus en stooklijn via Bluetooth op de warmtepomp aan te passen. Standaard uit."
         }
       },
       "advanced": {

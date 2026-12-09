@@ -14,6 +14,7 @@ pkg = types.ModuleType("remeha_pkg")
 pkg.__path__ = [str(PKG)]
 sys.modules["remeha_pkg"] = pkg
 catalog = importlib.import_module("remeha_pkg.catalog")
+controls = importlib.import_module("remeha_pkg.controls")
 
 TEXT = {
     "en": {
@@ -25,6 +26,8 @@ TEXT = {
         "adv_title": "Choose datapoints",
         "adv_desc": "Tick what you want to see. Datapoints are read in batches over Bluetooth every 30 seconds. The code in brackets is the parameter code from the Remeha app.",
         "extras": "Datapoints",
+        "allow_write": "Allow writing settings (experimental)",
+        "allow_write_desc": "Adds controls to change setpoints, zone mode and heating curve on the heat pump over Bluetooth. Off by default.",
     },
     "nl": {
         "init_title": "Welke sensoren?",
@@ -35,6 +38,8 @@ TEXT = {
         "adv_title": "Kies datapunten",
         "adv_desc": "Vink aan wat je wilt zien. Datapunten worden gebundeld per 30 seconden over Bluetooth uitgelezen. De code tussen haakjes is de parametercode uit de Remeha-app.",
         "extras": "Datapunten",
+        "allow_write": "Instellingen laten schrijven (experimenteel)",
+        "allow_write_desc": "Voegt bedieningselementen toe om setpunten, zonemodus en stooklijn via Bluetooth op de warmtepomp aan te passen. Standaard uit.",
     },
 }
 
@@ -132,7 +137,8 @@ def update(path: Path, lang: str) -> None:
     data["options"] = {
         "step": {
             "init": {"title": t["init_title"], "description": t["init_desc"],
-                     "data": {"mode": t["mode"]}},
+                     "data": {"mode": t["mode"], "allow_write": t["allow_write"]},
+                     "data_description": {"allow_write": t["allow_write_desc"]}},
             "advanced": {"title": t["adv_title"], "description": t["adv_desc"],
                          "data": {"extras": t["extras"]}},
         }
@@ -146,6 +152,14 @@ def update(path: Path, lang: str) -> None:
             entry["state"] = ENUM_STATES[lang][e.key]
         data["entity"].setdefault(platform, {})[e.key] = entry
         labels[e.key] = f"{name} ({e.code})" if e.code else name
+    zone_states = {k: v for k, v in ENUM_STATES[lang]["zone_mode"].items()
+                   if k in controls.ZONE_MODE.values()}
+    for c in controls.CONTROLS:
+        name = c.name_nl if lang == "nl" else c.name
+        entry = {"name": f"{name} ({c.code})"}
+        if c.platform == "select":
+            entry["state"] = zone_states
+        data["entity"].setdefault(c.platform, {})[c.key] = entry
     data["selector"] = {
         "mode": {"options": {"simple": t["simple"], "advanced": t["advanced"]}},
         "extras": {"options": labels},
