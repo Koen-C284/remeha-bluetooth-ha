@@ -36,6 +36,10 @@ class AuthError(Exception):
     """A handshake or session read with the gateway failed."""
 
 
+class WriteError(Exception):
+    """The heat pump refused a write, or did not answer it."""
+
+
 # Core datapoints: (key, index, sub, vtype, scale, fallback)
 # fallback is None or (index, sub, vtype, scale)
 CORE_POINTS: tuple[
@@ -182,6 +186,44 @@ class RemehaSession:
                     _LOGGER.debug("Controller model: %s", self.device_model)
         except Exception:  # noqa: BLE001
             pass
+
+    async def write(
+        self,
+        index: int,
+        sub: int,
+        value: bytes,
+        element: int = DEFAULT_NODE,
+        timeout: float = 4.0,
+    ) -> bytes | None:
+        """Read, write (op 0x04), read back. Returns the read-back bytes.
+
+        Raises WriteError when the device refuses (op 0x06) or does not answer.
+        """
+        await self.read(index, sub, element, timeout=3.0)  # the app always reads first
+        self._drain(self._rsp)
+        asm = P.Reassembler()
+        await self._write(REQ, P.build_write(index, sub, value, element))
+        deadline = time.monotonic() + timeout
+        resp: P.WriteResponse | None = None
+        while (left := deadline - time.monotonic()) > 0:
+            try:
+                pkt = await asyncio.wait_for(self._rsp.get(), max(0.1, left))
+            except asyncio.TimeoutError:
+                break
+            body = asm.feed(pkt)
+            if body is None:
+                continue
+            r = P.parse_write_response(body)
+            if r is not None and r.index == index and r.sub == sub:
+                resp = r
+                break
+            asm.reset()
+        if resp is None:
+            raise WriteError(f"No answer to write 0x{index:04X}:{sub}")
+        if not resp.ok:
+            raise WriteError(f"Write 0x{index:04X}:{sub} refused: {resp.reason}")
+        _LOGGER.debug("Wrote 0x%04X:%d = %s", index, sub, value.hex())
+        return await self.read(index, sub, element, timeout=3.0)
 
     async def read_detail(
         self,

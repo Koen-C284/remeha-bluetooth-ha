@@ -15,6 +15,7 @@ UPDATE_INTERVAL_S = 30
 
 CONF_MODE = "mode"
 CONF_EXTRAS = "extras"
+CONF_ALLOW_WRITE = "allow_write"
 MODE_SIMPLE = "simple"
 MODE_ADVANCED = "advanced"
 

@@ -16,6 +16,21 @@ OP_READ_RESP = 0x01
 OP_READ_ERROR = 0x02
 OP_GET_LIST_REQ = 0x08
 OP_GET_LIST_RESP = 0x09
+OP_WRITE_REQ = 0x04
+OP_WRITE_RESP = 0x05
+OP_WRITE_ERROR = 0x06
+
+# SDO abort codes a write can return (LE on the wire)
+WRITE_ABORTS = {
+    0x06010002: "read-only",
+    0x06020000: "object does not exist",
+    0x06090030: "value out of range",
+    0x06090031: "value too high",
+    0x06090032: "value too low",
+    0x08000020: "cannot store",
+    0x08000021: "local control",
+    0x08000022: "wrong device state",
+}
 
 MAX_BLE_CHUNK = 19  # 1 seq byte + 19 payload bytes (MTU 23)
 MAX_RX_FRAME_LEN = 4096
@@ -94,6 +109,48 @@ def build_read(index: int, sub: int = 0, element: int = 1) -> bytes:
         element & 0xFF, (index >> 8) & 0xFF, index & 0xFF, sub & 0xFF,
     ])
     return _frame(body)
+
+
+def build_write(index: int, sub: int, value: bytes, element: int = 1) -> bytes:
+    """Single-object write request (op 0x04); value is little-endian raw bytes."""
+    if not value or len(value) > 4:
+        raise ValueError("write value must be 1..4 bytes")
+    body = bytes([
+        CHANNEL_CAN, FUNC_READ, 0x00, 0x00, 0x00, OP_WRITE_REQ, 0x00,
+        element & 0xFF, (index >> 8) & 0xFF, index & 0xFF, sub & 0xFF,
+    ]) + bytes(value)
+    return _frame(body)
+
+
+@dataclass(frozen=True)
+class WriteResponse:
+    node: int
+    index: int
+    sub: int
+    ok: bool
+    abort_code: int | None = None
+
+    @property
+    def reason(self) -> str:
+        if self.ok:
+            return "accepted"
+        code = self.abort_code or 0
+        return f"abort 0x{code:08X} {WRITE_ABORTS.get(code, '')}".strip()
+
+
+def parse_write_response(body: bytes) -> WriteResponse | None:
+    """Parse a write response: op 0x05 (empty) = accepted, op 0x06 + 4-byte LE SDO abort."""
+    if len(body) < 11 or body[0] != CHANNEL_CAN or body[1] != FUNC_READ:
+        return None
+    if body[4] != 0x00 or body[5] not in (OP_WRITE_RESP, OP_WRITE_ERROR):
+        return None
+    ok = body[5] == OP_WRITE_RESP
+    data = body[11:]
+    code = None if ok else (int.from_bytes(data[:4], "little") if len(data) >= 4 else 0)
+    return WriteResponse(
+        node=body[7], index=int.from_bytes(body[8:10], "big"), sub=body[10],
+        ok=ok, abort_code=code,
+    )
 
 
 def build_get_list(items: list[tuple[int, int, int]]) -> list[bytes]:

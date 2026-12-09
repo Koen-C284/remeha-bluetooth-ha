@@ -74,6 +74,29 @@ Thanks to [esphome-remeha-confida](https://github.com/mcc-tweakers/esphome-remeh
 and [esphome-bdr-ble](https://github.com/d-lebed/esphome-bdr-ble) for documenting
 the protocol and object indices.
 
+## Controls (experimental)
+
+Off by default: nothing is ever written to your heat pump unless you switch it on.
+Settings → Devices & services → **Remeha Bluetooth** → ⚙️ → tick **Allow writing settings**.
+The device then also gets these controls:
+
+| Control | Code | Object | Type / scale | Range |
+|---|---|---|---|---|
+| Zone mode (schedule / manual / frost protection / temporary) | CP320 | `0x341F:1` | enum | – |
+| Manual room setpoint | CP200 | `0x3413:1` | U16, 0.1 °C | 5–30 °C |
+| Temporary room setpoint | CP510 | `0x3451:1` | U16, 0.1 °C | 5–30 °C |
+| Hot water comfort setpoint | DP070 | `0x3654:1` | U16, 0.01 °C | 40–65 °C |
+| Hot water eco setpoint | DP080 | `0x3655:1` | U16, 0.01 °C | 10–60 °C |
+| Heating curve slope | CP230 | `0x3416:1` | U8, 0.1 | 0.1–4.0 |
+| Heating curve base point | CP210 | `0x3414:1` | U16, 0.1 °C | 15–90 °C |
+
+Each change does read → write → read back over Bluetooth. The heat pump refuses values
+outside its own limits (the control then shows an error), but it accepts any valid
+value, so double-check before you change the heating curve. Tested on an EHC-16 (Confida);
+zone parameters use the first zone (CIRCA). Protocol details: write op `0x04`, reply
+`0x05` = accepted, `0x06` + SDO abort = refused (thanks to
+[mcc-tweakers/esphome-remeha-confida](https://github.com/mcc-tweakers/esphome-remeha-confida)).
+
 ## Nederlands, kort
 
 Zet Home Assistant (met Bluetooth) in de buurt van de warmtepomp, installeer deze

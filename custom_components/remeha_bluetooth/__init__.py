@@ -13,11 +13,12 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.typing import ConfigType
 
 from .catalog import BY_KEY
+from .controls import CONTROLS_BY_KEY
 from .const import CONF_MODEL, DOMAIN
 from .coordinator import RemehaCoordinator
 from .pairing import async_remove_bond
 
-PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR]
+PLATFORMS = [Platform.BINARY_SENSOR, Platform.NUMBER, Platform.SELECT, Platform.SENSOR]
 
 type RemehaConfigEntry = ConfigEntry[RemehaCoordinator]
 
@@ -73,7 +74,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: RemehaConfigEntry) -> bo
         hass.config_entries.async_update_entry(
             entry, data={**entry.data, CONF_MODEL: coordinator.model_code}
         )
-    _remove_unused_entities(hass, entry, {e.key for e in coordinator.extras})
+    _remove_unused_entities(
+        hass, entry,
+        {e.key for e in coordinator.extras} | {c.key for c in coordinator.controls},
+    )
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
@@ -85,7 +89,7 @@ def _remove_unused_entities(hass: HomeAssistant, entry: ConfigEntry, active: set
     prefix = f"{entry.data[CONF_ADDRESS]}_"
     for ent in er.async_entries_for_config_entry(registry, entry.entry_id):
         key = ent.unique_id.removeprefix(prefix)
-        if key in BY_KEY and key not in active:
+        if (key in BY_KEY or key in CONTROLS_BY_KEY) and key not in active:
             registry.async_remove(ent.entity_id)
 
 
