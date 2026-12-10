@@ -161,3 +161,13 @@ ZONE_ACTIVITY = {
     2: "comfort",
     3: "antilegionella",
 }
+
+# DP004 (0x3604:0) AntiLegionella: how often the hot water tank is disinfected
+ANTI_LEGIONELLA_FREQUENCY = {0: "off", 1: "weekly", 2: "daily", 3: "external"}
+
+# 0x561E:1 / DM061 AntilegionellaStatus: the anti-legionella run right now
+ANTI_LEGIONELLA_STATUS = {0: "idle", 1: "heating_up", 2: "disinfecting"}
+
+# DP430 (0x3686:1) DayOfWeek
+DAY_OF_WEEK = {1: "monday", 2: "tuesday", 3: "wednesday", 4: "thursday", 5: "friday",
+               6: "saturday", 7: "sunday"}

@@ -334,6 +334,60 @@
       },
       "dhw_time_program": {
         "name": "Hot water time program"
+      },
+      "legionella_frequency": {
+        "name": "Anti-legionella schedule",
+        "state": {
+          "off": "Off",
+          "weekly": "Weekly",
+          "daily": "Daily",
+          "external": "External control",
+          "unknown": "Unknown"
+        }
+      },
+      "legionella_status": {
+        "name": "Anti-legionella status",
+        "state": {
+          "idle": "Not running",
+          "heating_up": "Heating up tank",
+          "disinfecting": "Disinfecting",
+          "unknown": "Unknown"
+        }
+      },
+      "legionella_last_run": {
+        "name": "Last anti-legionella run"
+      },
+      "legionella_setpoint": {
+        "name": "Anti-legionella setpoint"
+      },
+      "legionella_start_day": {
+        "name": "Anti-legionella start day",
+        "state": {
+          "monday": "Monday",
+          "tuesday": "Tuesday",
+          "wednesday": "Wednesday",
+          "thursday": "Thursday",
+          "friday": "Friday",
+          "saturday": "Saturday",
+          "sunday": "Sunday",
+          "unknown": "Unknown"
+        }
+      },
+      "legionella_start_time": {
+        "name": "Anti-legionella start time"
+      },
+      "legionella_duration": {
+        "name": "Anti-legionella duration"
+      },
+      "dhw_activity": {
+        "name": "Hot water activity",
+        "state": {
+          "antifrost": "Frost protection",
+          "reduced": "Reduced",
+          "comfort": "Comfort",
+          "antilegionella": "Anti-legionella",
+          "unknown": "Unknown"
+        }
       }
     },
     "binary_sensor": {
@@ -366,6 +420,12 @@
       },
       "dhw_active": {
         "name": "Hot water production active"
+      },
+      "legionella_enabled": {
+        "name": "Anti-legionella enabled"
+      },
+      "legionella_overdue": {
+        "name": "Anti-legionella overdue"
       }
     },
     "select": {
@@ -643,7 +703,16 @@
         "locking_code": "Locking code (AM005)",
         "warning_code": "Warning code",
         "ch_time_program": "Heating time program",
-        "dhw_time_program": "Hot water time program"
+        "dhw_time_program": "Hot water time program",
+        "legionella_frequency": "Anti-legionella schedule (DP004)",
+        "legionella_status": "Anti-legionella status (DM061)",
+        "legionella_last_run": "Last anti-legionella run (DM070)",
+        "legionella_enabled": "Anti-legionella enabled",
+        "legionella_setpoint": "Anti-legionella setpoint (DP160)",
+        "legionella_start_day": "Anti-legionella start day (DP430)",
+        "legionella_start_time": "Anti-legionella start time (DP440)",
+        "legionella_duration": "Anti-legionella duration (DP410)",
+        "dhw_activity": "Hot water activity (DM019)"
       }
     }
   }

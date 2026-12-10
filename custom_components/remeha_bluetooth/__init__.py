@@ -14,6 +14,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .catalog import (
     BY_KEY,
+    LEGIONELLA_OVERDUE_KEY,
     SETPOINT_CODES,
     TIME_PROGRAMS,
     WEEKDAYS,
@@ -119,7 +120,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: RemehaConfigEntry) -> bo
     _remove_unused_entities(
         hass, entry,
         {e.key for e in coordinator.extras} | {c.key for c in coordinator.controls}
-        | set(coordinator.time_programs) | ({THERMOSTAT_KEY} if coordinator.climate else set()),
+        | set(coordinator.time_programs) | ({THERMOSTAT_KEY} if coordinator.climate else set())
+        | ({LEGIONELLA_OVERDUE_KEY} if coordinator.legionella_overdue else set()),
     )
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -133,7 +135,7 @@ def _remove_unused_entities(hass: HomeAssistant, entry: ConfigEntry, active: set
     for ent in er.async_entries_for_config_entry(registry, entry.entry_id):
         key = ent.unique_id.removeprefix(prefix)
         known = (key in BY_KEY or key in CONTROLS_BY_KEY or key in MENU_CONTROLS_BY_KEY
-                 or key in TIME_PROGRAMS or key == THERMOSTAT_KEY)
+                 or key in TIME_PROGRAMS or key in (THERMOSTAT_KEY, LEGIONELLA_OVERDUE_KEY))
         if known and key not in active:
             registry.async_remove(ent.entity_id)
 

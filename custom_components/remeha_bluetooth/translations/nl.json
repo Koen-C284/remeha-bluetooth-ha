@@ -334,6 +334,60 @@
       },
       "dhw_time_program": {
         "name": "Klokprogramma warm water"
+      },
+      "legionella_frequency": {
+        "name": "Anti-legionella frequentie",
+        "state": {
+          "off": "Uit",
+          "weekly": "Wekelijks",
+          "daily": "Dagelijks",
+          "external": "Extern",
+          "unknown": "Onbekend"
+        }
+      },
+      "legionella_status": {
+        "name": "Anti-legionella status",
+        "state": {
+          "idle": "Niet actief",
+          "heating_up": "Boiler opwarmen",
+          "disinfecting": "Desinfectie",
+          "unknown": "Onbekend"
+        }
+      },
+      "legionella_last_run": {
+        "name": "Laatste anti-legionella"
+      },
+      "legionella_setpoint": {
+        "name": "Setpunt anti-legionella"
+      },
+      "legionella_start_day": {
+        "name": "Startdag anti-legionella",
+        "state": {
+          "monday": "Maandag",
+          "tuesday": "Dinsdag",
+          "wednesday": "Woensdag",
+          "thursday": "Donderdag",
+          "friday": "Vrijdag",
+          "saturday": "Zaterdag",
+          "sunday": "Zondag",
+          "unknown": "Onbekend"
+        }
+      },
+      "legionella_start_time": {
+        "name": "Starttijd anti-legionella"
+      },
+      "legionella_duration": {
+        "name": "Duur anti-legionella"
+      },
+      "dhw_activity": {
+        "name": "Activiteit warm water",
+        "state": {
+          "antifrost": "Vorstbeveiliging",
+          "reduced": "Verlaagd",
+          "comfort": "Comfort",
+          "antilegionella": "Anti-legionella",
+          "unknown": "Onbekend"
+        }
       }
     },
     "binary_sensor": {
@@ -366,6 +420,12 @@
       },
       "dhw_active": {
         "name": "Warmwaterproductie actief"
+      },
+      "legionella_enabled": {
+        "name": "Anti-legionella ingeschakeld"
+      },
+      "legionella_overdue": {
+        "name": "Anti-legionella te laat"
       }
     },
     "select": {
@@ -643,7 +703,16 @@
         "locking_code": "Vergrendelingscode (AM005)",
         "warning_code": "Waarschuwingscode",
         "ch_time_program": "Klokprogramma verwarming",
-        "dhw_time_program": "Klokprogramma warm water"
+        "dhw_time_program": "Klokprogramma warm water",
+        "legionella_frequency": "Anti-legionella frequentie (DP004)",
+        "legionella_status": "Anti-legionella status (DM061)",
+        "legionella_last_run": "Laatste anti-legionella (DM070)",
+        "legionella_enabled": "Anti-legionella ingeschakeld",
+        "legionella_setpoint": "Setpunt anti-legionella (DP160)",
+        "legionella_start_day": "Startdag anti-legionella (DP430)",
+        "legionella_start_time": "Starttijd anti-legionella (DP440)",
+        "legionella_duration": "Duur anti-legionella (DP410)",
+        "dhw_activity": "Activiteit warm water (DM019)"
       }
     }
   }

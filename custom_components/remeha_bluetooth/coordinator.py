@@ -21,6 +21,7 @@ from .catalog import (
     BY_KEY,
     CLIMATE_KEYS,
     DEFAULT_KEYS,
+    LEGIONELLA_OVERDUE_KEY,
     TIME_PROGRAMS,
     TUNER_KEYS,
     WEEKDAYS,
@@ -112,6 +113,12 @@ def active_extras(entry: ConfigEntry, model_code: str | None = None) -> list[Ext
     ]
 
 
+def legionella_overdue_enabled(extras: list[Extra]) -> bool:
+    """The computed 'overdue' check needs both the schedule and the last run."""
+    keys = {e.key for e in extras}
+    return {"legionella_frequency", "legionella_last_run"} <= keys
+
+
 def active_time_programs(entry: ConfigEntry) -> list[str]:
     return [k for k in selected_keys(entry) if k in TIME_PROGRAMS]
 
@@ -163,6 +170,7 @@ class RemehaCoordinator(DataUpdateCoordinator[RemehaData]):
         self.controls: list[Control] = active_controls(entry, self.model_code)
         self.climate: bool = climate_enabled(entry)
         self.time_programs: list[str] = active_time_programs(entry)
+        self.legionella_overdue: bool = legionella_overdue_enabled(self.extras)
         self._tp_values: dict[str, dict] = {}
         self._tp_read_at = 0.0
 
