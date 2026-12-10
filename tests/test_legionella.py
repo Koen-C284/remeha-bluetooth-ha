@@ -169,10 +169,26 @@ async def test_entities_weekly_on_time(hass):
     assert hass.states.get("binary_sensor.heat_pump_anti_legionella_overdue").state == "off"
 
 
-async def test_ehc07_hides_unsupported_legionella_and_overdue(hass):
+@pytest.mark.parametrize("stored_model", [None, "EHC-16", "EHC-07"])
+async def test_ehc07_hides_unsupported_legionella_and_overdue(hass, stored_model):
     values = {"legionella_frequency": "weekly", "legionella_enabled": False,
               "legionella_setpoint": 65.0}
-    await _setup(hass, values, model="EHC-07")
+    entry = _entry({"mode": "simple"}, model=stored_model)
+    entry.add_to_hass(hass)
+    client = MagicMock(); client.disconnect = AsyncMock(); client.is_connected = True
+    s = MagicMock(); s.device_model = "EHC-07"
+    s.read_all = AsyncMock(return_value=RemehaData(dict(values)))
+    with patch("custom_components.remeha_bluetooth.coordinator.async_open_session",
+               AsyncMock(return_value=(client, s))):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    unsupported = {
+        "legionella_status", "legionella_last_run", "legionella_start_day",
+        "legionella_start_time", "legionella_duration",
+    }
+    s.read_all.assert_awaited()
+    for call in s.read_all.await_args_list:
+        assert unsupported.isdisjoint({e.key for e in call.args[0]})
     assert hass.states.get("sensor.heat_pump_anti_legionella_schedule").state == "weekly"
     assert hass.states.get("binary_sensor.heat_pump_anti_legionella_enabled").state == "off"
     assert hass.states.get("sensor.heat_pump_anti_legionella_setpoint").state == "65.0"
