@@ -21,6 +21,11 @@ through the **Bluetooth module that is already inside the heat pump** (`EHC-07`,
 | 🔎 **More detail** (optional) | Status and error codes, 3-way valve, season, weekly time programs, compressor and pump data, operating hours ... |
 | 🎛️ **Change settings** (optional, off by default) | Thermostat card, room setpoint, zone mode, hot water on/off and temperatures, silent mode (also night hours), summer/winter switch, heating curve, weekly time programs ... |
 
+### New in 0.6
+
+- **Legionella protection**: see if the anti-legionella program is on, when it last ran and if a
+  run is overdue. Read only, on every level (see [Legionella protection](#legionella-protection)).
+
 ### New in 0.4
 
 - **Three levels** to choose how much you see: *Simple*, *Tuner* or *Advanced* (see below).
@@ -58,7 +63,7 @@ You can switch at any time; nothing on the heat pump changes.
 
 | Level | For who | What you get |
 |---|---|---|
-| **Simple** (default) | Most people | The standard set: status, COP, temperatures, water pressure, power, energy. |
+| **Simple** (default) | Most people | The standard set: status, COP, temperatures, water pressure, power, energy, legionella protection. |
 | **Tuner** | You want to understand and fine-tune | Simple + hot water active, 3-way valve, season, error codes and the weekly time programs. |
 | **Advanced** | Tinkerers | Starts with the Tuner set; tick or untick anything your heat pump offers (compressor, pump, refrigerant temperatures, hours and starts, backup energy ...). |
 
@@ -152,6 +157,25 @@ Heat delivered ÷ electricity used = your average COP (also shown as *Average CO
 **Sub status** (diagnostic) gives the detail, e.g. *Normal internal setpoint* or *Defrost with HP*.
 Handy for automations, like "notify me when it starts making hot water".
 
+## Legionella protection
+
+Legionella bacteria can grow in a hot water tank that stays lukewarm. Most heat pumps therefore
+heat the tank to a high temperature now and then: the **anti-legionella** program. It is not always switched
+on. These sensors (read only, on Simple and Tuner; in *Advanced* tick them in the list) let you
+check it:
+
+| Sensor | What it means |
+|---|---|
+| **Anti-legionella schedule** (DP004) | *Off*, *Weekly*, *Daily* or *External control*. |
+| **Anti-legionella enabled** | On when the program is switched on. |
+| **Anti-legionella status** | *Not running*, *Heating up tank* or *Disinfecting* (holding the temperature). |
+| **Last anti-legionella run** | When the last run finished successfully. *Unknown* = it never completed one. |
+| **Anti-legionella overdue** | On when the last run is more than 8 days ago (weekly) or 2 days (daily). *Unknown* when the schedule is off. |
+| Setpoint, start day, start time, duration (diagnostic) | The program settings: e.g. 65 °C, Saturday 03:00, 10 minutes. |
+
+A **weekly** run is the usual setting. Check that it is enabled; if it is *Off* or you are not sure
+what is right for your installation, ask your installer. This integration does not change it.
+
 ## Problems
 
 | What you see | What to do |
@@ -178,6 +202,11 @@ herstart, en klik bij *Instellingen → Apparaten & diensten* op **Toevoegen** b
 - **Simple**: de standaardset (genoeg voor de meeste mensen);
 - **Tuner**: plus status, foutcodes en klokprogramma's;
 - **Advanced**: zelf aanvinken wat je wilt zien.
+
+**Legionella:** op elk niveau zie je of het anti-legionellaprogramma aan staat (*Anti-legionella
+frequentie*: uit / wekelijks / dagelijks / extern), wanneer het voor het laatst gelukt is en of een
+run *te laat* is. Wekelijks is de gebruikelijke instelling; staat het uit of twijfel je, vraag het
+je installateur. De integratie leest dit alleen, er wordt niets aangepast.
 
 *Terug naar standaardselectie* zet alleen de lijst met entiteiten terug; er wordt niets naar de
 warmtepomp geschreven.

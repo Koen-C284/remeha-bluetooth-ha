@@ -7,10 +7,14 @@ across Confida (EHC-16) and Elga Ace (EHC-07/12/15) controllers.
 
 from __future__ import annotations
 
+import datetime as dt
 from dataclasses import dataclass
 
 from .protocol import uint32
 from .status import (
+    ANTI_LEGIONELLA_FREQUENCY,
+    ANTI_LEGIONELLA_STATUS,
+    DAY_OF_WEEK,
     HEATING_MODE,
     SEASON_MODE,
     THREE_WAY_VALVE,
@@ -29,7 +33,7 @@ class Extra:
     code: str          # Remeha parameter code shown in the app ("" if none)
     index: int         # CANopen object index
     sub: int = 0
-    vtype: str = "i16"  # i16 | u16 | i8 | u8 | u32 | i32 | bool | enum
+    vtype: str = "i16"  # i16 | u16 | i8 | u8 | u32 | i32 | bool | enum | time10 | tod
     scale: float = 1
     unit: str | None = None
     device_class: str | None = None
@@ -69,6 +73,28 @@ def _enum(key, name, nl, code, index, sub, enum_map, **kw) -> Extra:
 
 
 EXTRAS: tuple[Extra, ...] = (
+    # --- legionella (read only, Simple level for every model) ---
+    # Verified live on EHC-16 (Confida); not yet checked on EHC-07 (Elga Ace).
+    _enum("legionella_frequency", "Anti-legionella schedule", "Anti-legionella frequentie", "DP004",
+          0x3604, 0, ANTI_LEGIONELLA_FREQUENCY, default=True),
+    _enum("legionella_status", "Anti-legionella status", "Anti-legionella status", "DM061",
+          0x561E, 1, ANTI_LEGIONELLA_STATUS, default=True),
+    Extra("legionella_last_run", "Last anti-legionella run", "Laatste anti-legionella",
+          "DM070", 0x561F, 1, "tod", 1, None, "timestamp", None, default=True),
+    _flag("legionella_enabled", "Anti-legionella enabled", "Anti-legionella ingeschakeld",
+          "", 0x502E, 4, default=True),
+    Extra("legionella_setpoint", "Anti-legionella setpoint", "Setpunt anti-legionella",
+          "DP160", 0x365D, 1, "u16", 100, "°C", "temperature", precision=0,
+          diagnostic=True, default=True),
+    _enum("legionella_start_day", "Anti-legionella start day", "Startdag anti-legionella",
+          "DP430", 0x3686, 1, DAY_OF_WEEK, diagnostic=True, default=True),
+    Extra("legionella_start_time", "Anti-legionella start time", "Starttijd anti-legionella",
+          "DP440", 0x3687, 1, "time10", 1, None, None, None, diagnostic=True, default=True),
+    Extra("legionella_duration", "Anti-legionella duration", "Duur anti-legionella", "DP410",
+          0x3680, 1, "u16", 1, "min", "duration", None, precision=0, diagnostic=True,
+          default=True),
+    _enum("dhw_activity", "Hot water activity", "Activiteit warm water", "DM019",
+          0x560F, 1, ZONE_ACTIVITY),
     # --- power ---
     Extra("electric_power", "Electrical power", "Elektrisch vermogen", "HM161",
           0x43B5, 0, "u16", 10, "kW", "power", precision=2, default=True),
@@ -219,6 +245,27 @@ EXTRAS: tuple[Extra, ...] = (
 BY_KEY = {e.key: e for e in EXTRAS}
 DEFAULT_KEYS = [e.key for e in EXTRAS if e.default]
 
+LEGIONELLA_KEYS = tuple(e.key for e in EXTRAS if e.key.startswith("legionella_"))
+# Computed binary sensor: needs both of these values
+LEGIONELLA_OVERDUE_KEY = "legionella_overdue"
+LEGIONELLA_OVERDUE_DAYS = {"weekly": 8, "daily": 2}
+
+
+def legionella_overdue(frequency: str | None, last_run: dt.datetime | None,
+                       now: dt.datetime) -> bool | None:
+    """True when the last successful run is longer ago than the schedule allows.
+
+    None when the schedule is off / external or unknown (nothing to check).
+    A schedule that never completed a run counts as overdue.
+    """
+    days = LEGIONELLA_OVERDUE_DAYS.get(frequency or "")
+    if days is None:
+        return None
+    if last_run is None:
+        return True
+    return now - last_run > dt.timedelta(days=days)
+
+
 # Read for the thermostat (climate entity), on top of the chosen datapoints
 CLIMATE_KEYS = ("room_temperature", "room_setpoint", "zone_mode")
 
@@ -235,7 +282,7 @@ TIME_PROGRAMS: dict[str, tuple[str, str, tuple[int, int], tuple[int, int, int]]]
 
 # Tuner = Simple + status / error info + the time programs
 TUNER_KEYS = DEFAULT_KEYS + [
-    k for k in ("dhw_active", "three_way_valve", "season_mode",
+    k for k in ("dhw_active", "dhw_activity", "three_way_valve", "season_mode",
                 "blocking_code", "locking_code", "warning_code")
     if k not in DEFAULT_KEYS
 ] + list(TIME_PROGRAMS)
@@ -308,6 +355,24 @@ def extras_for_model(model: str | None) -> tuple[Extra, ...]:
     return tuple(e for e in EXTRAS if model not in e.unsupported_models)
 
 
+TOD_EPOCH = dt.datetime(1984, 1, 1)
+
+
+def decode_time_of_day(data: bytes | None) -> dt.datetime | None:
+    """CANopen TIME_OF_DAY (6 bytes): u32 ms since midnight + u16 days since 1984-01-01.
+
+    The controller keeps local (wall clock) time, so this is a naive local datetime.
+    All zeros = never set (e.g. anti-legionella never completed).
+    """
+    if not data or len(data) != 6:
+        return None
+    ms = int.from_bytes(data[:4], "little") & 0x0FFFFFFF  # top 4 bits reserved
+    days = int.from_bytes(data[4:], "little")
+    if (ms == 0 and days == 0) or days == 0xFFFF or ms >= 86_400_000:
+        return None
+    return TOD_EPOCH + dt.timedelta(days=days, milliseconds=ms)
+
+
 _SIZE = {"i8": 1, "u8": 1, "bool": 1, "i16": 2, "u16": 2, "i32": 4, "u32": 4}
 _NONE = {
     "i8": 0x80,
@@ -324,10 +389,16 @@ def decode_raw(
     data: bytes | None,
     scale: float = 1,
     enum_map: dict[int, str] | None = None,
-) -> float | int | bool | str | None:
+) -> float | int | bool | str | dt.datetime | None:
     """Turn raw LE datapoint bytes into a value (None = not available)."""
     if not data:
         return None
+    if vtype == "tod":
+        return decode_time_of_day(data)
+    if vtype == "time10":  # u8 in 10-minute steps since midnight -> "HH:MM"
+        if len(data) != 1 or data[0] > 143:
+            return None
+        return f"{data[0] // 6:02d}:{(data[0] % 6) * 10:02d}"
     if vtype == "code":  # raw u8 status/error code (255 = none), kept as is
         return data[0] if len(data) == 1 else None
     if vtype == "bool":

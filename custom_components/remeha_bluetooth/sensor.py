@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -142,7 +143,11 @@ class RemehaSensor(RemehaEntity, SensorEntity):
         fn = getattr(self.entity_description, "value_fn", None)
         if fn is not None:
             return fn(self.coordinator.data.values)
-        return self._value
+        value = self._value
+        if isinstance(value, dt.datetime) and value.tzinfo is None:
+            # the controller keeps wall-clock time: same zone as Home Assistant
+            value = value.replace(tzinfo=dt_util.get_default_time_zone())
+        return value
 
 
 class RemehaTimeProgramSensor(RemehaEntity, SensorEntity):
